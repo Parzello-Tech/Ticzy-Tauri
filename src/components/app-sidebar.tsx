@@ -1,7 +1,7 @@
 import * as React from "react"
 import {
+  IconArrowsTransferUpDown,
   IconChevronRight,
-  IconDownload,
   IconHome,
   IconLayoutGrid,
   IconLogout,
@@ -10,8 +10,6 @@ import {
   IconSettings,
   IconShare,
   IconSun,
-  IconTrash,
-  IconUpload,
   IconUser,
   IconWallet,
 } from "@tabler/icons-react"
@@ -41,12 +39,11 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   onSelectTab?: (tab: TiczyTab) => void
   onOpenSettings?: () => void
   onOpenManageBooks?: () => void
+  onOpenImportExport?: () => void
   onAddTransaction?: () => void
   books?: AccountBook[]
   selectedAccount?: AccountId
   onSelectAccount?: (account: AccountId) => void
-  onExportJson?: () => void
-  onImportJson?: (file: File) => void
 }
 
 export function AppSidebar({
@@ -54,17 +51,15 @@ export function AppSidebar({
   onSelectTab,
   onOpenSettings,
   onOpenManageBooks,
+  onOpenImportExport,
   books = ACCOUNTS,
   selectedAccount = "pribadi",
   onSelectAccount,
-  onExportJson,
-  onImportJson,
   ...props
 }: AppSidebarProps) {
   const { resolvedTheme, setTheme } = useTheme()
   const { setOpenMobile } = useSidebar()
   const isDark = resolvedTheme === "dark"
-  const fileInputRef = React.useRef<HTMLInputElement>(null)
 
   const currentAccount =
     books.find((a) => a.id === selectedAccount) ?? books[0]
@@ -95,24 +90,12 @@ export function AppSidebar({
     { id: "profil", label: "Profil", icon: <IconUser className="size-4" /> },
   ]
 
-  const menuItems: {
+  const dataMenuItems: {
     id: string
     label: string
     icon: React.ReactNode
     onClick: () => void
   }[] = [
-    {
-      id: "import",
-      label: "Import JSON",
-      icon: <IconDownload className="size-4" />,
-      onClick: () => fileInputRef.current?.click(),
-    },
-    {
-      id: "export",
-      label: "Export JSON",
-      icon: <IconUpload className="size-4" />,
-      onClick: () => onExportJson?.(),
-    },
     {
       id: "share",
       label: "Bagikan Keuangan",
@@ -125,14 +108,22 @@ export function AppSidebar({
       },
     },
     {
-      id: "trash",
-      label: "Tempat Sampah",
-      icon: <IconTrash className="size-4" />,
-      onClick: () =>
-        toast.info(
-          "Gunakan tombol Urungkan pada notifikasi saat menghapus item."
-        ),
+      id: "import-export",
+      label: "Import & Export",
+      icon: <IconArrowsTransferUpDown className="size-4" />,
+      onClick: () => {
+        onOpenImportExport?.()
+        setOpenMobile(false)
+      },
     },
+  ]
+
+  const menuItems: {
+    id: string
+    label: string
+    icon: React.ReactNode
+    onClick: () => void
+  }[] = [
     {
       id: "pengaturan",
       label: "Pengaturan",
@@ -210,20 +201,6 @@ export function AppSidebar({
       </SidebarHeader>
 
       <SidebarContent className="flex flex-1 flex-col gap-3 overflow-y-auto px-3 pb-4">
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="application/json,.json"
-          className="sr-only"
-          onChange={(e) => {
-            const file = e.target.files?.[0]
-            if (file) {
-              onImportJson?.(file)
-              e.target.value = ""
-            }
-          }}
-        />
-
         {/* 4 Main Pages (matching floating bottom bar) */}
         <div className="shrink-0 overflow-hidden rounded-2xl border border-border/80 bg-card divide-y divide-border/60">
           {pageItems.map((item) => {
@@ -258,7 +235,30 @@ export function AppSidebar({
           })}
         </div>
 
-        {/* Grouped Menu Card */}
+        {/* Data & Share Group Card */}
+        <div className="shrink-0 overflow-hidden rounded-2xl border border-border/80 bg-card divide-y divide-border/60">
+          {dataMenuItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={item.onClick}
+              className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-accent/40"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  {item.icon}
+                </div>
+                <span className="text-[13px] font-medium text-foreground">
+                  {item.label}
+                </span>
+              </div>
+
+              <IconChevronRight className="size-4 text-muted-foreground" />
+            </button>
+          ))}
+        </div>
+
+        {/* Settings & Other Group Card */}
         <div className="shrink-0 overflow-hidden rounded-2xl border border-border/80 bg-card divide-y divide-border/60">
           {menuItems.map((item) => (
             <button

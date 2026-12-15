@@ -16,6 +16,7 @@ import { AddTransactionDrawer } from "@/components/ticzy/add-transaction-drawer"
 import { BalanceHeroCard } from "@/components/ticzy/balance-hero-card"
 import { CategoryView } from "@/components/ticzy/category-view"
 import { FinancialRecapView } from "@/components/ticzy/financial-recap-view"
+import { ImportExportView } from "@/components/ticzy/import-export-view"
 import { ManageBooksView } from "@/components/ticzy/manage-books-view"
 import { MobileBottomNav } from "@/components/ticzy/mobile-bottom-nav"
 import { MonthlyCashflowChart } from "@/components/ticzy/monthly-cashflow-chart"
@@ -59,6 +60,7 @@ export function App() {
   const [detailTitle, setDetailTitle] = React.useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = React.useState(false)
   const [booksOpen, setBooksOpen] = React.useState(false)
+  const [importExportOpen, setImportExportOpen] = React.useState(false)
 
   const periodTransactions = React.useMemo(() => {
     return transactions.filter((tx) => {
@@ -167,8 +169,9 @@ export function App() {
         toast.error("Format JSON tidak valid (harus berupa array transaksi).")
         return
       }
-      setTransactions(parsed as TiczyTransaction[])
-      toast.success(`${parsed.length} transaksi berhasil diimpor.`)
+      const imported = parsed as TiczyTransaction[]
+      setTransactions(imported)
+      toast.success(`${imported.length} transaksi berhasil diimpor.`)
     } catch {
       toast.error("Gagal membaca file JSON.")
     }
@@ -216,6 +219,7 @@ export function App() {
     setDetailTitle(null)
     setSettingsOpen(false)
     setBooksOpen(false)
+    setImportExportOpen(false)
   }
 
   return (
@@ -235,26 +239,40 @@ export function App() {
           onOpenSettings={() => {
             setDetailTitle(null)
             setBooksOpen(false)
+            setImportExportOpen(false)
             setSettingsOpen(true)
           }}
           onOpenManageBooks={() => {
             setDetailTitle(null)
             setSettingsOpen(false)
+            setImportExportOpen(false)
             setBooksOpen(true)
+          }}
+          onOpenImportExport={() => {
+            setDetailTitle(null)
+            setSettingsOpen(false)
+            setBooksOpen(false)
+            setImportExportOpen(true)
           }}
           onAddTransaction={openAddDrawer}
           books={books}
           selectedAccount={selectedAccount}
           onSelectAccount={setSelectedAccount}
-          onExportJson={handleExportJson}
-          onImportJson={handleImportJson}
         />
         <SidebarInset>
           <SiteHeader />
 
           <div className="flex flex-1 flex-col pb-20 md:pb-6">
             <div className="mx-auto w-full max-w-6xl px-4 py-4 lg:px-6">
-              {booksOpen ? (
+              {importExportOpen ? (
+                <ImportExportView
+                  books={books}
+                  transactions={transactions}
+                  onExportJson={handleExportJson}
+                  onImportJson={handleImportJson}
+                  onBack={() => setImportExportOpen(false)}
+                />
+              ) : booksOpen ? (
                 <ManageBooksView
                   books={books}
                   selectedAccount={selectedAccount}
