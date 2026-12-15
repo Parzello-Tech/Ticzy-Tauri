@@ -2,6 +2,7 @@ import * as React from "react"
 import {
   IconArrowsTransferUpDown,
   IconChevronRight,
+  IconCloud,
   IconHome,
   IconLayoutGrid,
   IconLogout,
@@ -13,7 +14,6 @@ import {
   IconUser,
 } from "@tabler/icons-react"
 import { useTheme } from "next-themes"
-import { toast } from "sonner"
 
 import type { TiczyTab } from "@/components/nav-main"
 import type { AuthUser } from "@/components/ticzy/auth-view"
@@ -46,6 +46,8 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   onOpenSettings?: () => void
   onOpenManageBooks?: () => void
   onOpenImportExport?: () => void
+  onOpenSupabaseSync?: () => void
+  onOpenShare?: () => void
   onAddTransaction?: () => void
   books?: AccountBook[]
   selectedAccount?: AccountId
@@ -60,6 +62,8 @@ export function AppSidebar({
   onOpenSettings,
   onOpenManageBooks,
   onOpenImportExport,
+  onOpenSupabaseSync,
+  onOpenShare,
   books = ACCOUNTS,
   selectedAccount = DEFAULT_BOOK_ID,
   onSelectAccount,
@@ -73,8 +77,6 @@ export function AppSidebar({
 
   const currentAccount =
     books.find((a) => a.id === selectedAccount) ?? books[0]
-  const accountDisplayName =
-    currentAccount.label.charAt(0) + currentAccount.label.slice(1).toLowerCase()
 
   const navigateTo = (tab: TiczyTab) => {
     onSelectTab?.(tab)
@@ -111,10 +113,8 @@ export function AppSidebar({
       label: "Bagikan Keuangan",
       icon: <IconShare className="size-4" />,
       onClick: () => {
-        navigator.clipboard?.writeText(
-          `Ringkasan Keuangan TICZY (${accountDisplayName})`
-        )
-        toast.success("Ringkasan keuangan disalin ke clipboard.")
+        onOpenShare?.()
+        setOpenMobile(false)
       },
     },
     {
@@ -123,6 +123,15 @@ export function AppSidebar({
       icon: <IconArrowsTransferUpDown className="size-4" />,
       onClick: () => {
         onOpenImportExport?.()
+        setOpenMobile(false)
+      },
+    },
+    {
+      id: "supabase-sync",
+      label: "Sinkronisasi Data",
+      icon: <IconCloud className="size-4" />,
+      onClick: () => {
+        onOpenSupabaseSync?.()
         setOpenMobile(false)
       },
     },
