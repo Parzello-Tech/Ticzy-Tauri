@@ -38,6 +38,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
+  ALL_CATEGORIES,
   formatPeriodLabel,
   formatRupiah,
   type CategoryKey,
@@ -75,17 +76,6 @@ function getMonthGroupKeyAndLabel(dateIso: string): {
   const monthName = MONTH_FULL_ID[(m || 1) - 1] ?? "DESEMBER"
   return { monthKey, monthLabel: `${monthName} ${y}` }
 }
-
-const CATEGORY_OPTIONS: { id: CategoryKey; label: string }[] = [
-  { id: "food", label: "Makanan & Minuman" },
-  { id: "coffee", label: "Cafe/Resto" },
-  { id: "gym", label: "Olahraga & Gym" },
-  { id: "transport", label: "Transportasi" },
-  { id: "bills", label: "Tagihan" },
-  { id: "shopping", label: "Belanja" },
-  { id: "salary", label: "Gaji / Pemasukan" },
-  { id: "other", label: "Lainnya" },
-]
 
 interface TransactionDetailViewProps {
   title: string
@@ -228,7 +218,7 @@ export function TransactionDetailView({
                 Ubah Kategori ({matchingTransactions.length} item)
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              {CATEGORY_OPTIONS.map((cat) => {
+              {ALL_CATEGORIES.map((cat) => {
                 const visual = getCategoryVisual(cat.id)
                 const isCurrent =
                   matchingTransactions.length > 0 &&

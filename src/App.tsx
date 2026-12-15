@@ -14,6 +14,7 @@ import type { TiczyTab } from "@/components/nav-main"
 import { SiteHeader } from "@/components/site-header"
 import { AddTransactionDrawer } from "@/components/ticzy/add-transaction-drawer"
 import { BalanceHeroCard } from "@/components/ticzy/balance-hero-card"
+import { CategoryDetailView } from "@/components/ticzy/category-detail-view"
 import { CategoryView } from "@/components/ticzy/category-view"
 import { FinancialRecapView } from "@/components/ticzy/financial-recap-view"
 import { ImportExportView } from "@/components/ticzy/import-export-view"
@@ -101,6 +102,8 @@ export function App() {
   const [editingTransaction, setEditingTransaction] =
     React.useState<TiczyTransaction | null>(null)
   const [detailTitle, setDetailTitle] = React.useState<string | null>(null)
+  const [selectedCategoryDetail, setSelectedCategoryDetail] =
+    React.useState<CategoryKey | null>(null)
   const [settingsOpen, setSettingsOpen] = React.useState(false)
   const [booksOpen, setBooksOpen] = React.useState(false)
   const [importExportOpen, setImportExportOpen] = React.useState(false)
@@ -320,6 +323,7 @@ export function App() {
   const handleSelectTab = (tab: TiczyTab) => {
     setActiveTab(tab)
     setDetailTitle(null)
+    setSelectedCategoryDetail(null)
     setSettingsOpen(false)
     setBooksOpen(false)
     setImportExportOpen(false)
@@ -399,6 +403,20 @@ export function App() {
                   onDelete={handleDeleteTransaction}
                   onChangeCategoryAll={handleChangeCategoryAll}
                 />
+              ) : selectedCategoryDetail ? (
+                <CategoryDetailView
+                  category={selectedCategoryDetail}
+                  transactions={transactions.filter(
+                    (tx) => tx.accountId === selectedAccount
+                  )}
+                  monthPeriods={monthPeriods}
+                  selectedPeriod={selectedPeriod}
+                  onSelectPeriod={setSelectedPeriod}
+                  onBack={() => setSelectedCategoryDetail(null)}
+                  onSelectTitle={setDetailTitle}
+                  onEdit={openEditDrawer}
+                  onDelete={handleDeleteTransaction}
+                />
               ) : activeTab === "beranda" ? (
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
                   {/* Left Column: Balance + Cashflow Chart (sticky on desktop) */}
@@ -446,14 +464,13 @@ export function App() {
                 </div>
               ) : activeTab === "kategori" ? (
                 <CategoryView
-                  transactions={periodTransactions}
-                  monthPeriods={monthPeriods}
+                  transactions={transactions.filter(
+                    (tx) => tx.accountId === selectedAccount
+                  )}
                   selectedAccount={selectedAccount}
-                  selectedPeriod={selectedPeriod}
-                  onSelectPeriod={setSelectedPeriod}
-                  onSelectTitle={setDetailTitle}
-                  onEdit={openEditDrawer}
-                  onDelete={handleDeleteTransaction}
+                  onSelectCategory={(category) =>
+                    setSelectedCategoryDetail(category)
+                  }
                 />
               ) : activeTab === "insight" ? (
                 <FinancialRecapView
@@ -539,6 +556,7 @@ export function App() {
 
       {/* Floating Action Button (+) on mobile main tabs only */}
       {!detailTitle &&
+        !selectedCategoryDetail &&
         !settingsOpen &&
         !booksOpen &&
         !importExportOpen &&

@@ -13,23 +13,13 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   ACCOUNTS,
+  CATEGORY_LABELS,
   formatRupiah,
   type AccountId,
   type CategoryKey,
   type PeriodId,
   type TiczyTransaction,
 } from "@/data/ticzy-data"
-
-const CATEGORY_LABELS: Record<CategoryKey, string> = {
-  food: "Makanan & Minuman",
-  coffee: "Cafe/Resto",
-  gym: "Olahraga & Gym",
-  transport: "Transportasi",
-  bills: "Tagihan",
-  shopping: "Belanja",
-  salary: "Gaji / Pemasukan",
-  other: "Lainnya",
-}
 
 interface FinancialRecapViewProps {
   allTransactions: TiczyTransaction[]

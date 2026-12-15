@@ -1,97 +1,84 @@
 import * as React from "react"
-import { IconChevronRight, IconX } from "@tabler/icons-react"
+import { IconChevronRight } from "@tabler/icons-react"
 
-import { PeriodFilter } from "@/components/ticzy/period-filter"
-import {
-  getCategoryVisual,
-  TransactionItemRow,
-} from "@/components/ticzy/transaction-item-row"
+import { getCategoryVisual } from "@/components/ticzy/transaction-item-row"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import {
   ACCOUNTS,
+  ALL_CATEGORIES,
+  CATEGORY_BAR_COLORS,
+  CATEGORY_LABELS,
   formatRupiah,
   type AccountId,
   type CategoryKey,
-  type PeriodId,
   type TiczyTransaction,
-  type TransactionType,
 } from "@/data/ticzy-data"
-
-const CATEGORY_LABELS: Record<CategoryKey, string> = {
-  food: "Makanan & Minuman",
-  coffee: "Cafe/Resto",
-  gym: "Olahraga & Gym",
-  transport: "Transportasi",
-  bills: "Tagihan",
-  shopping: "Belanja",
-  salary: "Gaji / Pemasukan",
-  other: "Lainnya",
-}
 
 interface CategoryViewProps {
   transactions: TiczyTransaction[]
-  monthPeriods: { id: string; label: string }[]
   selectedAccount: AccountId
-  selectedPeriod: PeriodId
-  onSelectPeriod: (period: PeriodId) => void
-  onSelectTitle?: (title: string) => void
-  onEdit?: (tx: TiczyTransaction) => void
-  onDelete?: (tx: TiczyTransaction) => void
+  onSelectCategory: (category: CategoryKey) => void
 }
 
 export function CategoryView({
   transactions,
-  monthPeriods,
   selectedAccount,
-  selectedPeriod,
-  onSelectPeriod,
-  onSelectTitle,
-  onEdit,
-  onDelete,
+  onSelectCategory,
 }: CategoryViewProps) {
-  const [txType, setTxType] = React.useState<TransactionType>("expense")
-  const [activeCategory, setActiveCategory] =
-    React.useState<CategoryKey | null>(null)
-
   const accountLabel =
     ACCOUNTS.find((a) => a.id === selectedAccount)?.label ?? "PRIBADI"
 
-  const filteredByType = React.useMemo(() => {
-    return transactions.filter((tx) => tx.type === txType)
-  }, [transactions, txType])
-
-  const grandTotal = React.useMemo(() => {
-    return filteredByType.reduce((sum, tx) => sum + tx.amount, 0)
-  }, [filteredByType])
+  const { totalExpense, totalIncome } = React.useMemo(() => {
+    return transactions.reduce(
+      (acc, tx) => {
+        if (tx.type === "income") acc.totalIncome += tx.amount
+        else acc.totalExpense += tx.amount
+        return acc
+      },
+      { totalExpense: 0, totalIncome: 0 }
+    )
+  }, [transactions])
 
   const categorySummaries = React.useMemo(() => {
     const map = new Map<
       CategoryKey,
-      { category: CategoryKey; total: number; count: number }
+      {
+        category: CategoryKey
+        expenseTotal: number
+        incomeTotal: number
+        count: number
+      }
     >()
 
-    for (const tx of filteredByType) {
+    for (const cat of ALL_CATEGORIES) {
+      map.set(cat.id, {
+        category: cat.id,
+        expenseTotal: 0,
+        incomeTotal: 0,
+        count: 0,
+      })
+    }
+
+    for (const tx of transactions) {
       const existing = map.get(tx.category) ?? {
         category: tx.category,
-        total: 0,
+        expenseTotal: 0,
+        incomeTotal: 0,
         count: 0,
       }
-      existing.total += tx.amount
+      if (tx.type === "income") existing.incomeTotal += tx.amount
+      else existing.expenseTotal += tx.amount
       existing.count += 1
       map.set(tx.category, existing)
     }
 
-    return Array.from(map.values()).sort((a, b) => b.total - a.total)
-  }, [filteredByType])
-
-  const selectedCategoryItems = React.useMemo(() => {
-    if (!activeCategory) return []
-    return filteredByType
-      .filter((tx) => tx.category === activeCategory)
-      .sort((a, b) => b.dateIso.localeCompare(a.dateIso))
-  }, [filteredByType, activeCategory])
+    return Array.from(map.values()).sort((a, b) => {
+      const diff = b.expenseTotal + b.incomeTotal - (a.expenseTotal + a.incomeTotal)
+      if (diff !== 0) return diff
+      return b.count - a.count
+    })
+  }, [transactions])
 
   return (
     <section className="mx-auto flex w-full max-w-4xl flex-col gap-4">
@@ -101,74 +88,173 @@ export function CategoryView({
           <h2 className="text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
             RINGKASAN KATEGORI
           </h2>
-          <Badge variant="secondary" className="h-5 rounded-full px-2.5 text-[10px] font-bold">
+          <Badge
+            variant="secondary"
+            className="h-5 rounded-full px-2.5 text-[10px] font-bold"
+          >
             {accountLabel}
           </Badge>
         </div>
 
-        {/* Type Switcher */}
-        <div className="flex items-center gap-1 rounded-xl bg-muted/60 p-1">
-          <Button
-            type="button"
-            size="sm"
-            variant={txType === "expense" ? "default" : "ghost"}
-            onClick={() => {
-              setTxType("expense")
-              setActiveCategory(null)
-            }}
-            className="h-7 rounded-lg px-3 text-[11px] font-semibold"
-          >
-            Pengeluaran
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={txType === "income" ? "default" : "ghost"}
-            onClick={() => {
-              setTxType("income")
-              setActiveCategory(null)
-            }}
-            className="h-7 rounded-lg px-3 text-[11px] font-semibold"
-          >
-            Pemasukan
-          </Button>
-        </div>
+        <Badge variant="outline" className="h-6 rounded-full px-2.5 text-[11px]">
+          {categorySummaries.length} kategori • {transactions.length} transaksi
+        </Badge>
       </div>
 
-      {/* Period Filter */}
-      <PeriodFilter
-        monthPeriods={monthPeriods}
-        selectedPeriod={selectedPeriod}
-        onSelectPeriod={onSelectPeriod}
-      />
-
-      {/* Total Summary Card */}
-      <Card className="gap-0 rounded-2xl border-0 bg-primary py-0 text-primary-foreground shadow-sm">
-        <CardContent className="flex items-center justify-between p-4">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[10px] font-semibold tracking-[0.14em] text-primary-foreground/75 uppercase">
-              TOTAL {txType === "expense" ? "PENGELUARAN" : "PEMASUKAN"}
+      {/* Minimalist Total Summary Card */}
+      <Card className="gap-0 overflow-hidden rounded-2xl border border-border/80 bg-card py-0 shadow-none">
+        <CardContent className="grid grid-cols-1 divide-y divide-border/60 p-0 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+          <div className="flex items-center justify-between gap-2 px-4 py-3 sm:flex-col sm:items-start sm:gap-0.5">
+            <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+              TOTAL PEMASUKAN
             </span>
-            <span className="text-2xl font-bold tabular-nums">
-              {formatRupiah(grandTotal)}
+            <span className="whitespace-nowrap text-base font-bold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-lg">
+              {formatRupiah(totalIncome)}
             </span>
           </div>
-          <Badge
-            variant="secondary"
-            className="rounded-full border-0 bg-primary-foreground/15 px-3 py-1 text-xs font-semibold text-primary-foreground"
-          >
-            {categorySummaries.length} kategori
-          </Badge>
+          <div className="flex items-center justify-between gap-2 px-4 py-3 sm:flex-col sm:items-start sm:gap-0.5">
+            <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+              TOTAL PENGELUARAN
+            </span>
+            <span className="whitespace-nowrap text-base font-bold tabular-nums text-rose-600 dark:text-rose-400 sm:text-lg">
+              {formatRupiah(totalExpense)}
+            </span>
+          </div>
         </CardContent>
       </Card>
+
+      {/* Combined All-Categories Stacked Progress Card (Pengeluaran & Pemasukan separated) */}
+      {categorySummaries.length > 0 && (totalExpense > 0 || totalIncome > 0) && (
+        <Card className="gap-0 rounded-2xl border border-border/80 bg-card py-0 shadow-none">
+          <CardContent className="flex flex-col gap-4 p-4">
+            <span className="text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
+              SEMUA KATEGORI
+            </span>
+
+            {/* Pengeluaran Stacked Bar */}
+            {totalExpense > 0 && (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-rose-600 dark:text-rose-400">
+                    Pengeluaran
+                  </span>
+                  <span className="font-bold tabular-nums text-foreground">
+                    {formatRupiah(totalExpense)}
+                  </span>
+                </div>
+
+                <div className="flex h-3 w-full overflow-hidden rounded-full bg-muted">
+                  {categorySummaries
+                    .filter((item) => item.expenseTotal > 0)
+                    .map((item) => {
+                      const widthPct = (item.expenseTotal / totalExpense) * 100
+                      const label =
+                        CATEGORY_LABELS[item.category] ?? item.category
+                      return (
+                        <div
+                          key={`exp-${item.category}`}
+                          title={`${label}: ${formatRupiah(item.expenseTotal)} (${Math.round(widthPct)}%)`}
+                          className={`h-full transition-all first:rounded-l-full last:rounded-r-full ${CATEGORY_BAR_COLORS[item.category]}`}
+                          style={{ width: `${widthPct}%` }}
+                        />
+                      )
+                    })}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {categorySummaries
+                    .filter((item) => item.expenseTotal > 0)
+                    .map((item) => {
+                      const pct = Math.round(
+                        (item.expenseTotal / totalExpense) * 100
+                      )
+                      const label =
+                        CATEGORY_LABELS[item.category] ?? item.category
+                      return (
+                        <div
+                          key={`exp-leg-${item.category}`}
+                          className="flex items-center gap-1.5 text-[11px]"
+                        >
+                          <span
+                            className={`size-2 shrink-0 rounded-full ${CATEGORY_BAR_COLORS[item.category]}`}
+                          />
+                          <span className="text-muted-foreground">{label}</span>
+                          <span className="font-semibold tabular-nums text-foreground">
+                            {pct}%
+                          </span>
+                        </div>
+                      )
+                    })}
+                </div>
+              </div>
+            )}
+
+            {/* Pemasukan Stacked Bar */}
+            {totalIncome > 0 && (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                    Pemasukan
+                  </span>
+                  <span className="font-bold tabular-nums text-foreground">
+                    {formatRupiah(totalIncome)}
+                  </span>
+                </div>
+
+                <div className="flex h-3 w-full overflow-hidden rounded-full bg-muted">
+                  {categorySummaries
+                    .filter((item) => item.incomeTotal > 0)
+                    .map((item) => {
+                      const widthPct = (item.incomeTotal / totalIncome) * 100
+                      const label =
+                        CATEGORY_LABELS[item.category] ?? item.category
+                      return (
+                        <div
+                          key={`inc-${item.category}`}
+                          title={`${label}: ${formatRupiah(item.incomeTotal)} (${Math.round(widthPct)}%)`}
+                          className={`h-full transition-all first:rounded-l-full last:rounded-r-full ${CATEGORY_BAR_COLORS[item.category]}`}
+                          style={{ width: `${widthPct}%` }}
+                        />
+                      )
+                    })}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {categorySummaries
+                    .filter((item) => item.incomeTotal > 0)
+                    .map((item) => {
+                      const pct = Math.round(
+                        (item.incomeTotal / totalIncome) * 100
+                      )
+                      const label =
+                        CATEGORY_LABELS[item.category] ?? item.category
+                      return (
+                        <div
+                          key={`inc-leg-${item.category}`}
+                          className="flex items-center gap-1.5 text-[11px]"
+                        >
+                          <span
+                            className={`size-2 shrink-0 rounded-full ${CATEGORY_BAR_COLORS[item.category]}`}
+                          />
+                          <span className="text-muted-foreground">{label}</span>
+                          <span className="font-semibold tabular-nums text-foreground">
+                            {pct}%
+                          </span>
+                        </div>
+                      )
+                    })}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Category Cards Grid */}
       {categorySummaries.length === 0 ? (
         <Card className="rounded-xl border border-dashed py-0">
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            Belum ada transaksi{" "}
-            {txType === "expense" ? "pengeluaran" : "pemasukan"} pada periode
-            ini.
+            Belum ada transaksi pada buku ini.
           </CardContent>
         </Card>
       ) : (
@@ -176,23 +262,22 @@ export function CategoryView({
           {categorySummaries.map((item) => {
             const visual = getCategoryVisual(item.category)
             const label = CATEGORY_LABELS[item.category] ?? item.category
-            const percentage =
-              grandTotal > 0 ? Math.round((item.total / grandTotal) * 100) : 0
-            const isSelected = activeCategory === item.category
+            const expensePct =
+              totalExpense > 0
+                ? Math.round((item.expenseTotal / totalExpense) * 100)
+                : 0
+            const incomePct =
+              totalIncome > 0
+                ? Math.round((item.incomeTotal / totalIncome) * 100)
+                : 0
 
             return (
               <Card
                 key={item.category}
-                onClick={() =>
-                  setActiveCategory(isSelected ? null : item.category)
-                }
-                className={`cursor-pointer gap-0 rounded-xl border py-0 shadow-none transition-colors ${
-                  isSelected
-                    ? "border-primary bg-primary/5"
-                    : "border-border/70 bg-card hover:bg-muted/40"
-                }`}
+                onClick={() => onSelectCategory(item.category)}
+                className="cursor-pointer gap-0 rounded-xl border border-border/70 bg-card py-0 shadow-none transition-colors hover:bg-muted/40"
               >
-                <CardContent className="flex flex-col gap-2.5 p-3.5">
+                <CardContent className="flex flex-col gap-3 p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2.5">
                       <div
@@ -205,67 +290,67 @@ export function CategoryView({
                           {label}
                         </span>
                         <span className="text-[11px] text-muted-foreground">
-                          {item.count} transaksi • {percentage}%
+                          {item.count} transaksi
                         </span>
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1">
-                      <span className="text-sm font-bold tabular-nums text-foreground">
-                        {formatRupiah(item.total)}
-                      </span>
-                      <IconChevronRight
-                        className={`size-4 text-muted-foreground transition-transform ${
-                          isSelected ? "rotate-90 text-primary" : ""
-                        }`}
-                      />
-                    </div>
+                    <IconChevronRight className="size-4 shrink-0 text-muted-foreground" />
                   </div>
 
-                  {/* Progress Bar */}
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                    <div
-                      className="h-full rounded-full bg-primary transition-all"
-                      style={{ width: `${Math.max(percentage, 4)}%` }}
-                    />
+                  {/* 2 Progress Bars: Pengeluaran & Pemasukan */}
+                  <div className="flex flex-col gap-2">
+                    {/* Pengeluaran Bar */}
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-medium text-rose-600 dark:text-rose-400">
+                          Pengeluaran ({expensePct}%)
+                        </span>
+                        <span className="font-semibold tabular-nums text-foreground">
+                          {formatRupiah(item.expenseTotal)}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-rose-500 transition-all dark:bg-rose-400"
+                          style={{
+                            width:
+                              item.expenseTotal > 0
+                                ? `${Math.max(expensePct, 4)}%`
+                                : "0%",
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Pemasukan Bar */}
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                          Pemasukan ({incomePct}%)
+                        </span>
+                        <span className="font-semibold tabular-nums text-foreground">
+                          {formatRupiah(item.incomeTotal)}
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-emerald-500 transition-all dark:bg-emerald-400"
+                          style={{
+                            width:
+                              item.incomeTotal > 0
+                                ? `${Math.max(incomePct, 4)}%`
+                                : "0%",
+                          }}
+                        />
+                      </div>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
             )
           })}
         </div>
-      )}
-
-      {/* Selected Category Transactions Drawer/Section */}
-      {activeCategory && (
-        <Card className="gap-0 overflow-hidden rounded-xl border border-border/80 bg-card py-0 shadow-xs">
-          <CardHeader className="flex flex-row items-center justify-between border-b px-4 py-2.5">
-            <CardTitle className="text-xs font-bold tracking-wider uppercase">
-              {CATEGORY_LABELS[activeCategory]} ({selectedCategoryItems.length})
-            </CardTitle>
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              onClick={() => setActiveCategory(null)}
-              aria-label="Tutup rincian kategori"
-              className="size-7 rounded-full"
-            >
-              <IconX className="size-3.5" />
-            </Button>
-          </CardHeader>
-          <CardContent className="divide-y divide-border/50 p-0">
-            {selectedCategoryItems.map((tx) => (
-              <TransactionItemRow
-                key={tx.id}
-                transaction={tx}
-                onRowClick={(item) => onSelectTitle?.(item.title)}
-                onEdit={onEdit}
-                onDelete={onDelete}
-              />
-            ))}
-          </CardContent>
-        </Card>
       )}
     </section>
   )

@@ -1,18 +1,8 @@
 import * as React from "react"
-import {
-  IconCalendar,
-  IconCar,
-  IconCash,
-  IconCoffee,
-  IconFileText,
-  IconReceipt,
-  IconScissors,
-  IconShoppingBag,
-  IconSparkles,
-  IconToolsKitchen2,
-} from "@tabler/icons-react"
+import { IconCalendar, IconFileText } from "@tabler/icons-react"
 import { toast } from "sonner"
 
+import { getCategoryVisual } from "@/components/ticzy/transaction-item-row"
 import { Button } from "@/components/ui/button"
 import {
   Drawer,
@@ -23,10 +13,11 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
+  ALL_CATEGORIES,
+  formatTransactionDateMeta,
   generateBookUuid,
   type AccountId,
   type CategoryKey,
-  type PeriodId,
   type TiczyTransaction,
   type TransactionType,
 } from "@/data/ticzy-data"
@@ -40,123 +31,12 @@ interface AddTransactionDrawerProps {
   onUpdate?: (tx: TiczyTransaction) => void
 }
 
-interface CategoryOption {
-  id: CategoryKey
-  label: string
-  icon: React.ReactNode
-  badgeClass: string
-  activePillClass: string
-}
-
-const EXPENSE_CATEGORIES: CategoryOption[] = [
-  {
-    id: "food",
-    label: "Makanan & Minuman",
-    icon: <IconToolsKitchen2 className="size-4" />,
-    badgeClass: "bg-amber-400 text-amber-950",
-    activePillClass: "border-foreground/30 bg-amber-400 text-amber-950",
-  },
-  {
-    id: "coffee",
-    label: "Cafe/Resto",
-    icon: <IconCoffee className="size-4" />,
-    badgeClass: "bg-amber-800 text-amber-50",
-    activePillClass: "border-foreground/30 bg-amber-800 text-amber-50",
-  },
-  {
-    id: "gym",
-    label: "Olahraga & Gym",
-    icon: <IconScissors className="size-4" />,
-    badgeClass: "bg-emerald-500 text-emerald-950",
-    activePillClass: "border-foreground/30 bg-emerald-500 text-emerald-950",
-  },
-  {
-    id: "transport",
-    label: "Transportasi",
-    icon: <IconCar className="size-4" />,
-    badgeClass: "bg-sky-400 text-sky-950",
-    activePillClass: "border-foreground/30 bg-sky-400 text-sky-950",
-  },
-  {
-    id: "bills",
-    label: "Tagihan",
-    icon: <IconReceipt className="size-4" />,
-    badgeClass: "bg-rose-400 text-rose-950",
-    activePillClass: "border-foreground/30 bg-rose-400 text-rose-950",
-  },
-  {
-    id: "shopping",
-    label: "Belanja",
-    icon: <IconShoppingBag className="size-4" />,
-    badgeClass: "bg-violet-400 text-violet-950",
-    activePillClass: "border-foreground/30 bg-violet-400 text-violet-950",
-  },
-  {
-    id: "other",
-    label: "Lainnya",
-    icon: <IconSparkles className="size-4" />,
-    badgeClass: "bg-muted text-foreground",
-    activePillClass:
-      "border-foreground/30 bg-secondary text-secondary-foreground",
-  },
+const INCOME_CATEGORY_IDS: CategoryKey[] = [
+  "salary",
+  "loans_transfers",
+  "gift_social",
+  "other",
 ]
-
-const INCOME_CATEGORIES: CategoryOption[] = [
-  {
-    id: "salary",
-    label: "Gaji / Pemasukan",
-    icon: <IconCash className="size-4" />,
-    badgeClass: "bg-emerald-400 text-emerald-950",
-    activePillClass: "border-foreground/30 bg-emerald-400 text-emerald-950",
-  },
-  {
-    id: "other",
-    label: "Lainnya",
-    icon: <IconSparkles className="size-4" />,
-    badgeClass: "bg-muted text-foreground",
-    activePillClass:
-      "border-foreground/30 bg-secondary text-secondary-foreground",
-  },
-]
-
-const MONTH_SHORT_ID = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "Mei",
-  "Jun",
-  "Jul",
-  "Agu",
-  "Sep",
-  "Okt",
-  "Nov",
-  "Des",
-]
-const DAY_SHORT_ID = ["MIN", "SEN", "SEL", "RAB", "KAM", "JUM", "SAB"]
-
-function formatDateMeta(isoDate: string): {
-  dateLabel: string
-  groupLabel: string
-  periodId: Exclude<PeriodId, "semua">
-} {
-  const [y, m, d] = isoDate.split("-").map(Number)
-  const dateObj = new Date(y, (m || 1) - 1, d || 1)
-  const monthName = MONTH_SHORT_ID[dateObj.getMonth()] ?? "Des"
-  const dayName = DAY_SHORT_ID[dateObj.getDay()] ?? "SEN"
-
-  const dateLabel = `${dateObj.getDate()} ${monthName} ${dateObj.getFullYear()}`
-  let groupLabel = `${dayName}, ${dateObj.getDate()} ${monthName.toUpperCase()}`
-  if (isoDate === "2026-12-15") groupLabel = "HARI INI"
-  else if (isoDate === "2026-12-14") groupLabel = "KEMARIN"
-
-  let periodId: Exclude<PeriodId, "semua"> = "des-26"
-  if (m === 9) periodId = "sep-26"
-  else if (m === 10) periodId = "okt-26"
-  else if (m === 11) periodId = "nov-26"
-
-  return { dateLabel, groupLabel, periodId }
-}
 
 export function AddTransactionDrawer({
   open,
@@ -168,9 +48,9 @@ export function AddTransactionDrawer({
 }: AddTransactionDrawerProps) {
   const [title, setTitle] = React.useState("")
   const [amountInput, setAmountInput] = React.useState("")
-  const [dateIso, setDateIso] = React.useState("2026-12-15")
+  const [dateIso, setDateIso] = React.useState("2026-12-16")
   const [type, setType] = React.useState<TransactionType>("expense")
-  const [category, setCategory] = React.useState<CategoryKey>("food")
+  const [category, setCategory] = React.useState<CategoryKey>("food_beverage")
   const dateInputRef = React.useRef<HTMLInputElement>(null)
 
   const isEditing = Boolean(editingTransaction)
@@ -188,20 +68,26 @@ export function AddTransactionDrawer({
     } else {
       setTitle("")
       setAmountInput("")
-      setDateIso("2026-12-15")
+      setDateIso("2026-12-16")
       setType("expense")
-      setCategory("food")
+      setCategory("food_beverage")
     }
   }, [open, editingTransaction])
 
-  const categories =
-    type === "expense" ? EXPENSE_CATEGORIES : INCOME_CATEGORIES
+  const categories = React.useMemo(() => {
+    if (type === "income") {
+      return ALL_CATEGORIES.filter((c) => INCOME_CATEGORY_IDS.includes(c.id))
+    }
+    return ALL_CATEGORIES.filter((c) => c.id !== "salary")
+  }, [type])
+
   const selectedCategoryObj =
     categories.find((c) => c.id === category) ?? categories[0]
+  const selectedVisual = getCategoryVisual(selectedCategoryObj.id)
 
   const handleTypeChange = (nextType: TransactionType) => {
     setType(nextType)
-    setCategory(nextType === "expense" ? "food" : "salary")
+    setCategory(nextType === "expense" ? "food_beverage" : "salary")
   }
 
   const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -221,7 +107,8 @@ export function AddTransactionDrawer({
       return
     }
 
-    const { dateLabel, groupLabel, periodId } = formatDateMeta(dateIso)
+    const { dateLabel, groupLabel, periodId } =
+      formatTransactionDateMeta(dateIso)
 
     if (editingTransaction && onUpdate) {
       const updatedTx: TiczyTransaction = {
@@ -258,7 +145,7 @@ export function AddTransactionDrawer({
     onOpenChange(false)
   }
 
-  const { dateLabel } = formatDateMeta(dateIso)
+  const { dateLabel } = formatTransactionDateMeta(dateIso)
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange}>
@@ -347,30 +234,31 @@ export function AddTransactionDrawer({
               {/* Row 3: Kategori */}
               <div className="flex items-start gap-3 px-4 py-3.5">
                 <div
-                  className={`mt-1 flex size-9 shrink-0 items-center justify-center rounded-full border border-foreground/20 ${selectedCategoryObj.badgeClass}`}
+                  className={`mt-1 flex size-9 shrink-0 items-center justify-center rounded-full ${selectedVisual.bg}`}
                 >
-                  {selectedCategoryObj.icon}
+                  {selectedVisual.icon}
                 </div>
 
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <span className="text-[10px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
                     KATEGORI
                   </span>
-                  <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                  <div className="flex flex-wrap items-center gap-1.5 max-h-28 overflow-y-auto pb-0.5">
                     {categories.map((cat) => {
                       const active = selectedCategoryObj.id === cat.id
+                      const catVisual = getCategoryVisual(cat.id)
                       return (
                         <button
                           key={cat.id}
                           type="button"
                           onClick={() => setCategory(cat.id)}
-                          className={`flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                          className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                             active
-                              ? cat.activePillClass
-                              : "border-foreground/20 bg-background text-foreground hover:bg-accent"
+                              ? "border-primary bg-primary text-primary-foreground"
+                              : "border-border bg-background text-foreground hover:bg-accent"
                           }`}
                         >
-                          {cat.icon}
+                          {catVisual.icon}
                           <span>{cat.label}</span>
                         </button>
                       )

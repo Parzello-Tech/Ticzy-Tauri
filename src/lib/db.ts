@@ -106,6 +106,7 @@ async function initSchemaAndSeed(db: Database): Promise<void> {
         'gift_social',
         'electronics_technology',
         'clothing_accessories',
+        'sports',
         'salary',
         'other'
       )),
@@ -120,6 +121,49 @@ async function initSchemaAndSeed(db: Database): Promise<void> {
   await db.execute(
     "CREATE INDEX IF NOT EXISTS idx_transactions_user_deleted ON transactions(user_id, is_deleted);"
   )
+
+  // Ensure existing transactions table includes 'sports' in CHECK constraint
+  const tableDef = await db.select<{ sql: string }[]>(
+    "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'transactions';"
+  )
+  if (tableDef[0]?.sql && !tableDef[0].sql.includes("'sports'")) {
+    await db.execute("PRAGMA foreign_keys = OFF;")
+    await db.execute(`
+      CREATE TABLE transactions_migrated (
+        id TEXT PRIMARY KEY NOT NULL,
+        user_id TEXT NOT NULL,
+        transaction_date TEXT NOT NULL,
+        description TEXT,
+        amount REAL NOT NULL DEFAULT 0,
+        type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        is_deleted INTEGER DEFAULT 0,
+        book_id TEXT,
+        updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        category TEXT NOT NULL DEFAULT 'other' CHECK (category IN (
+          'food_beverage', 'cafe_resto', 'transportation', 'laundry_cleaning',
+          'utilities_bills', 'subscription_entertainment', 'personal_care_beauty',
+          'vape_smoking', 'shopping_misc', 'educational_professional',
+          'loans_transfers', 'gift_social', 'electronics_technology',
+          'clothing_accessories', 'sports', 'salary', 'other'
+        )),
+        FOREIGN KEY (user_id) REFERENCES users(id),
+        FOREIGN KEY (book_id) REFERENCES books(id)
+      );
+    `)
+    await db.execute(
+      `INSERT INTO transactions_migrated SELECT id, user_id, transaction_date, description, amount, type, created_at, is_deleted, book_id, updated_at, category FROM transactions;`
+    )
+    await db.execute("DROP TABLE transactions;")
+    await db.execute("ALTER TABLE transactions_migrated RENAME TO transactions;")
+    await db.execute(
+      "CREATE INDEX IF NOT EXISTS idx_transactions_book_date ON transactions(book_id, transaction_date DESC);"
+    )
+    await db.execute(
+      "CREATE INDEX IF NOT EXISTS idx_transactions_user_deleted ON transactions(user_id, is_deleted);"
+    )
+    await db.execute("PRAGMA foreign_keys = ON;")
+  }
 
   // Seed default user if empty
   const userRows = await db.select<{ cnt: number }[]>(

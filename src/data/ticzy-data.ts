@@ -18,14 +18,67 @@ function getLocalTodayIso(): string {
 export const TODAY_ISO = getLocalTodayIso()
 export const CURRENT_MONTH_ID = TODAY_ISO.slice(0, 7)
 export type CategoryKey =
-  | "gym"
-  | "coffee"
-  | "food"
-  | "transport"
-  | "shopping"
-  | "bills"
+  | "food_beverage"
+  | "cafe_resto"
+  | "transportation"
+  | "laundry_cleaning"
+  | "utilities_bills"
+  | "subscription_entertainment"
+  | "personal_care_beauty"
+  | "vape_smoking"
+  | "shopping_misc"
+  | "educational_professional"
+  | "loans_transfers"
+  | "gift_social"
+  | "electronics_technology"
+  | "clothing_accessories"
+  | "sports"
   | "salary"
   | "other"
+
+export const CATEGORY_LABELS: Record<CategoryKey, string> = {
+  food_beverage: "Makanan & Minuman",
+  cafe_resto: "Cafe/Resto",
+  transportation: "Transportasi",
+  laundry_cleaning: "Laundry & Kebersihan",
+  utilities_bills: "Tagihan & Utilitas",
+  subscription_entertainment: "Langganan & Hiburan",
+  personal_care_beauty: "Perawatan Diri & Kecantikan",
+  vape_smoking: "Vape & Rokok",
+  shopping_misc: "Belanja & Lainnya",
+  educational_professional: "Pendidikan & Profesional",
+  loans_transfers: "Pinjaman & Transfer",
+  gift_social: "Hadiah & Sosial",
+  electronics_technology: "Elektronik & Teknologi",
+  clothing_accessories: "Pakaian & Aksesori",
+  sports: "Olahraga",
+  salary: "Gaji",
+  other: "Lainnya",
+}
+
+export const CATEGORY_BAR_COLORS: Record<CategoryKey, string> = {
+  food_beverage: "bg-orange-500",
+  cafe_resto: "bg-amber-700",
+  transportation: "bg-sky-500",
+  laundry_cleaning: "bg-cyan-500",
+  utilities_bills: "bg-yellow-500",
+  subscription_entertainment: "bg-indigo-500",
+  personal_care_beauty: "bg-emerald-500",
+  vape_smoking: "bg-zinc-500",
+  shopping_misc: "bg-violet-500",
+  educational_professional: "bg-blue-600",
+  loans_transfers: "bg-teal-500",
+  gift_social: "bg-pink-500",
+  electronics_technology: "bg-indigo-600",
+  clothing_accessories: "bg-fuchsia-500",
+  sports: "bg-gray-500",
+  salary: "bg-emerald-600",
+  other: "bg-slate-400",
+}
+
+export const ALL_CATEGORIES: { id: CategoryKey; label: string }[] = (
+  Object.keys(CATEGORY_LABELS) as CategoryKey[]
+).map((id) => ({ id, label: CATEGORY_LABELS[id] }))
 
 export interface TiczyTransaction {
   id: string
@@ -67,342 +120,7 @@ export const STATIC_PERIODS: { id: PeriodId; label: string }[] = [
   { id: "semua", label: "SEMUA" },
 ]
 
-export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
-  // DES 26 - PRIBADI (16 items, total expense = Rp 273.000, income = Rp 0)
-  {
-    id: "tx-des-1",
-    title: "Gym",
-    amount: 11000,
-    type: "expense",
-    category: "gym",
-    dateIso: "2026-12-14",
-    dateLabel: "14 Des 2026",
-    groupLabel: "KEMARIN",
-    periodId: "des-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-des-2",
-    title: "Kopken Aren Latte",
-    amount: 22500,
-    type: "expense",
-    category: "coffee",
-    dateIso: "2026-12-13",
-    dateLabel: "13 Des 2026",
-    groupLabel: "MIN, 13 DES",
-    periodId: "des-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-des-3",
-    title: "Makan Siang Warteg",
-    amount: 18000,
-    type: "expense",
-    category: "food",
-    dateIso: "2026-12-12",
-    dateLabel: "12 Des 2026",
-    groupLabel: "SAB, 12 DES",
-    periodId: "des-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-des-4",
-    title: "Parkir & Tol",
-    amount: 12000,
-    type: "expense",
-    category: "transport",
-    dateIso: "2026-12-12",
-    dateLabel: "12 Des 2026",
-    groupLabel: "SAB, 12 DES",
-    periodId: "des-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-des-5",
-    title: "Bensin Pertalite",
-    amount: 25000,
-    type: "expense",
-    category: "transport",
-    dateIso: "2026-12-11",
-    dateLabel: "11 Des 2026",
-    groupLabel: "JUM, 11 DES",
-    periodId: "des-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-des-6",
-    title: "Es Teh & Gorengan",
-    amount: 10000,
-    type: "expense",
-    category: "food",
-    dateIso: "2026-12-11",
-    dateLabel: "11 Des 2026",
-    groupLabel: "JUM, 11 DES",
-    periodId: "des-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-des-7",
-    title: "Paket Data Bulanan",
-    amount: 35000,
-    type: "expense",
-    category: "bills",
-    dateIso: "2026-12-10",
-    dateLabel: "10 Des 2026",
-    groupLabel: "KAM, 10 DES",
-    periodId: "des-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-des-8",
-    title: "Laundry Kiloan",
-    amount: 16000,
-    type: "expense",
-    category: "other",
-    dateIso: "2026-12-09",
-    dateLabel: "9 Des 2026",
-    groupLabel: "RAB, 9 DES",
-    periodId: "des-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-des-9",
-    title: "Nasi Padang",
-    amount: 24000,
-    type: "expense",
-    category: "food",
-    dateIso: "2026-12-08",
-    dateLabel: "8 Des 2026",
-    groupLabel: "SEL, 8 DES",
-    periodId: "des-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-des-10",
-    title: "Kopi Susu Gula Aren",
-    amount: 18000,
-    type: "expense",
-    category: "coffee",
-    dateIso: "2026-12-07",
-    dateLabel: "7 Des 2026",
-    groupLabel: "SEN, 7 DES",
-    periodId: "des-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-des-11",
-    title: "Air Galon & Isi Ulang",
-    amount: 7000,
-    type: "expense",
-    category: "bills",
-    dateIso: "2026-12-06",
-    dateLabel: "6 Des 2026",
-    groupLabel: "MIN, 6 DES",
-    periodId: "des-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-des-12",
-    title: "Gojek ke Kantor",
-    amount: 15000,
-    type: "expense",
-    category: "transport",
-    dateIso: "2026-12-05",
-    dateLabel: "5 Des 2026",
-    groupLabel: "SAB, 5 DES",
-    periodId: "des-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-des-13",
-    title: "Minimarket Snack",
-    amount: 14500,
-    type: "expense",
-    category: "shopping",
-    dateIso: "2026-12-04",
-    dateLabel: "4 Des 2026",
-    groupLabel: "JUM, 4 DES",
-    periodId: "des-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-des-14",
-    title: "Mie Ayam Bakso",
-    amount: 17000,
-    type: "expense",
-    category: "food",
-    dateIso: "2026-12-03",
-    dateLabel: "3 Des 2026",
-    groupLabel: "KAM, 3 DES",
-    periodId: "des-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-des-15",
-    title: "Parkir Mall",
-    amount: 8000,
-    type: "expense",
-    category: "transport",
-    dateIso: "2026-12-02",
-    dateLabel: "2 Des 2026",
-    groupLabel: "RAB, 2 DES",
-    periodId: "des-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-des-16",
-    title: "Sarapan Bubur Ayam",
-    amount: 20000,
-    type: "expense",
-    category: "food",
-    dateIso: "2026-12-01",
-    dateLabel: "1 Des 2026",
-    groupLabel: "SEL, 1 DES",
-    periodId: "des-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-
-  // NOV 26 - PRIBADI
-  {
-    id: "tx-nov-1",
-    title: "Gaji Bulanan",
-    amount: 6500000,
-    type: "income",
-    category: "salary",
-    dateIso: "2026-11-25",
-    dateLabel: "25 Nov 2026",
-    groupLabel: "RAB, 25 NOV",
-    periodId: "nov-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-nov-2",
-    title: "Listrik & Internet",
-    amount: 450000,
-    type: "expense",
-    category: "bills",
-    dateIso: "2026-11-20",
-    dateLabel: "20 Nov 2026",
-    groupLabel: "JUM, 20 NOV",
-    periodId: "nov-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-nov-3",
-    title: "Gym",
-    amount: 11000,
-    type: "expense",
-    category: "gym",
-    dateIso: "2026-11-30",
-    dateLabel: "30 Nov 2026",
-    groupLabel: "SEN, 30 NOV",
-    periodId: "nov-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-nov-4",
-    title: "Gym",
-    amount: 11000,
-    type: "expense",
-    category: "gym",
-    dateIso: "2026-11-28",
-    dateLabel: "28 Nov 2026",
-    groupLabel: "SAB, 28 NOV",
-    periodId: "nov-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-
-  // OKT 26 - PRIBADI
-  {
-    id: "tx-okt-1",
-    title: "Gaji Bulanan",
-    amount: 6500000,
-    type: "income",
-    category: "salary",
-    dateIso: "2026-10-25",
-    dateLabel: "25 Okt 2026",
-    groupLabel: "MIN, 25 OKT",
-    periodId: "okt-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-okt-2",
-    title: "Gym",
-    amount: 11000,
-    type: "expense",
-    category: "gym",
-    dateIso: "2026-10-18",
-    dateLabel: "18 Okt 2026",
-    groupLabel: "MIN, 18 OKT",
-    periodId: "okt-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-
-  // SEP 26 - PRIBADI
-  {
-    id: "tx-sep-1",
-    title: "Gaji Bulanan",
-    amount: 6200000,
-    type: "income",
-    category: "salary",
-    dateIso: "2026-09-25",
-    dateLabel: "25 Sep 2026",
-    groupLabel: "JUM, 25 SEP",
-    periodId: "sep-26",
-    accountId: DEFAULT_BOOK_ID,
-    synced: true,
-  },
-
-  // BISNIS & TABUNGAN sample
-  {
-    id: "tx-bis-1",
-    title: "Pembayaran Klien Desain",
-    amount: 3250000,
-    type: "income",
-    category: "salary",
-    dateIso: "2026-12-10",
-    dateLabel: "10 Des 2026",
-    groupLabel: "KAM, 10 DES",
-    periodId: "des-26",
-    accountId: BISNIS_BOOK_ID,
-    synced: true,
-  },
-  {
-    id: "tx-tab-1",
-    title: "Setoran Dana Darurat",
-    amount: 1500000,
-    type: "income",
-    category: "salary",
-    dateIso: "2026-12-05",
-    dateLabel: "5 Des 2026",
-    groupLabel: "SAB, 5 DES",
-    periodId: "des-26",
-    accountId: TABUNGAN_BOOK_ID,
-    synced: true,
-  },
-]
+export const INITIAL_TRANSACTIONS: TiczyTransaction[] = []
 
 export function formatRupiah(amount: number, showSign = false): string {
   const absFormatted = new Intl.NumberFormat("id-ID").format(Math.abs(amount))
@@ -475,42 +193,16 @@ export function getAvailableMonthPeriods(
     .map((id) => ({ id, label: formatPeriodLabel(id) }))
 }
 
+const VALID_CATEGORY_SET = new Set<string>(Object.keys(CATEGORY_LABELS))
+
 export function mapBackupCategory(
   rawCategory: string | undefined,
   type: TransactionType
 ): CategoryKey {
-  if (type === "income") return "salary"
-  switch (rawCategory) {
-    case "personal_care_beauty":
-    case "gym":
-      return "gym"
-    case "cafe_resto":
-    case "coffee":
-      return "coffee"
-    case "food_beverage":
-    case "food":
-      return "food"
-    case "transportation":
-    case "transport":
-      return "transport"
-    case "utilities_bills":
-    case "subscription_entertainment":
-    case "bills":
-      return "bills"
-    case "shopping_misc":
-    case "clothing_accessories":
-    case "electronics_technology":
-    case "shopping":
-      return "shopping"
-    case "salary":
-      return "salary"
-    default:
-      return "other"
+  if (rawCategory && VALID_CATEGORY_SET.has(rawCategory)) {
+    return rawCategory as CategoryKey
   }
-}
-
-export function toBackupCategory(category: CategoryKey): string {
-  switch (category) {
+  switch (rawCategory) {
     case "gym":
       return "personal_care_beauty"
     case "coffee":
@@ -523,11 +215,13 @@ export function toBackupCategory(category: CategoryKey): string {
       return "utilities_bills"
     case "shopping":
       return "shopping_misc"
-    case "salary":
-      return "salary"
     default:
-      return "other"
+      return type === "income" ? "salary" : "other"
   }
+}
+
+export function toBackupCategory(category: CategoryKey): string {
+  return VALID_CATEGORY_SET.has(category) ? category : "other"
 }
 
 export interface BackupTransactionItem {

@@ -76,7 +76,7 @@ Database lokal dikelola di [src/lib/db.ts](src/lib/db.ts) dan dirancang kompatib
 | `updated_at` | `TEXT` | Waktu pembaruan terakhir |
 
 **Nilai `category` yang diizinkan (`CHECK` constraint):**
-`food_beverage`, `cafe_resto`, `transportation`, `laundry_cleaning`, `utilities_bills`, `subscription_entertainment`, `personal_care_beauty`, `vape_smoking`, `shopping_misc`, `educational_professional`, `loans_transfers`, `gift_social`, `electronics_technology`, `clothing_accessories`, `salary`, `other`.
+`food_beverage`, `cafe_resto`, `transportation`, `laundry_cleaning`, `utilities_bills`, `subscription_entertainment`, `personal_care_beauty`, `vape_smoking`, `shopping_misc`, `educational_professional`, `loans_transfers`, `gift_social`, `electronics_technology`, `clothing_accessories`, `sports`, `salary`, `other`.
 
 **Indeks:**
 - `idx_transactions_book_date` pada `(book_id, transaction_date DESC)`

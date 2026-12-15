@@ -1,17 +1,26 @@
 import * as React from "react"
 import {
+  IconArrowsLeftRight,
+  IconBarbell,
+  IconBolt,
   IconCar,
   IconCash,
   IconCheckbox,
   IconCoffee,
+  IconDeviceDesktop,
+  IconDots,
   IconDotsVertical,
+  IconGift,
+  IconHeadphones,
   IconPencil,
-  IconReceipt,
+  IconSchool,
   IconScissors,
+  IconShirt,
   IconShoppingBag,
-  IconSparkles,
+  IconSmoking,
   IconToolsKitchen2,
   IconTrash,
+  IconWash,
 } from "@tabler/icons-react"
 
 import { Button } from "@/components/ui/button"
@@ -31,35 +40,80 @@ import {
 
 export function getCategoryVisual(category: CategoryKey) {
   switch (category) {
-    case "gym":
-      return {
-        icon: <IconScissors className="size-4" />,
-        bg: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-      }
-    case "coffee":
-      return {
-        icon: <IconCoffee className="size-4" />,
-        bg: "bg-amber-600/15 text-amber-800 dark:text-amber-300",
-      }
-    case "food":
+    case "food_beverage":
       return {
         icon: <IconToolsKitchen2 className="size-4" />,
         bg: "bg-orange-500/15 text-orange-700 dark:text-orange-300",
       }
-    case "transport":
+    case "cafe_resto":
+      return {
+        icon: <IconCoffee className="size-4" />,
+        bg: "bg-amber-600/15 text-amber-800 dark:text-amber-300",
+      }
+    case "transportation":
       return {
         icon: <IconCar className="size-4" />,
         bg: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
       }
-    case "shopping":
+    case "laundry_cleaning":
+      return {
+        icon: <IconWash className="size-4" />,
+        bg: "bg-cyan-500/15 text-cyan-700 dark:text-cyan-300",
+      }
+    case "utilities_bills":
+      return {
+        icon: <IconBolt className="size-4" />,
+        bg: "bg-yellow-500/15 text-yellow-700 dark:text-yellow-300",
+      }
+    case "subscription_entertainment":
+      return {
+        icon: <IconHeadphones className="size-4" />,
+        bg: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300",
+      }
+    case "personal_care_beauty":
+      return {
+        icon: <IconScissors className="size-4" />,
+        bg: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+      }
+    case "vape_smoking":
+      return {
+        icon: <IconSmoking className="size-4" />,
+        bg: "bg-zinc-500/15 text-zinc-700 dark:text-zinc-300",
+      }
+    case "shopping_misc":
       return {
         icon: <IconShoppingBag className="size-4" />,
         bg: "bg-violet-500/15 text-violet-700 dark:text-violet-300",
       }
-    case "bills":
+    case "educational_professional":
       return {
-        icon: <IconReceipt className="size-4" />,
-        bg: "bg-rose-500/15 text-rose-700 dark:text-rose-300",
+        icon: <IconSchool className="size-4" />,
+        bg: "bg-blue-500/15 text-blue-700 dark:text-blue-300",
+      }
+    case "loans_transfers":
+      return {
+        icon: <IconArrowsLeftRight className="size-4" />,
+        bg: "bg-teal-500/15 text-teal-700 dark:text-teal-300",
+      }
+    case "gift_social":
+      return {
+        icon: <IconGift className="size-4" />,
+        bg: "bg-pink-500/15 text-pink-700 dark:text-pink-300",
+      }
+    case "electronics_technology":
+      return {
+        icon: <IconDeviceDesktop className="size-4" />,
+        bg: "bg-indigo-600/15 text-indigo-700 dark:text-indigo-300",
+      }
+    case "clothing_accessories":
+      return {
+        icon: <IconShirt className="size-4" />,
+        bg: "bg-fuchsia-500/15 text-fuchsia-700 dark:text-fuchsia-300",
+      }
+    case "sports":
+      return {
+        icon: <IconBarbell className="size-4" />,
+        bg: "bg-gray-500/15 text-gray-700 dark:text-gray-300",
       }
     case "salary":
       return {
@@ -68,7 +122,7 @@ export function getCategoryVisual(category: CategoryKey) {
       }
     default:
       return {
-        icon: <IconSparkles className="size-4" />,
+        icon: <IconDots className="size-4" />,
         bg: "bg-muted text-muted-foreground",
       }
   }
