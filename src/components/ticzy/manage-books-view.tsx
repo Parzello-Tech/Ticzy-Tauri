@@ -2,23 +2,39 @@ import * as React from "react"
 import {
   IconArrowLeft,
   IconCheck,
+  IconDotsVertical,
   IconPencil,
   IconPlus,
+  IconShield,
   IconTrash,
-  IconWallet,
-  IconX,
 } from "@tabler/icons-react"
 import { toast } from "sonner"
 
+import { BookIcon } from "@/components/ticzy/book-icon"
 import { ResponsiveDialog } from "@/components/ticzy/responsive-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
+import {
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Input } from "@/components/ui/input"
 import {
+  BOOK_COLORS,
+  BOOK_ICON_KEYS,
   formatRupiah,
   type AccountBook,
   type AccountId,
+  type BookIconKey,
   type TiczyTransaction,
 } from "@/data/ticzy-data"
 
@@ -27,8 +43,8 @@ interface ManageBooksViewProps {
   selectedAccount: AccountId
   transactions: TiczyTransaction[]
   onSelectAccount: (id: AccountId) => void
-  onAddBook: (label: string) => void
-  onRenameBook: (id: AccountId, label: string) => void
+  onAddBook: (book: Omit<AccountBook, "id">) => void
+  onUpdateBook: (book: AccountBook) => void
   onDeleteBook: (id: AccountId) => void
   onBack: () => void
 }
@@ -39,13 +55,17 @@ export function ManageBooksView({
   transactions,
   onSelectAccount,
   onAddBook,
-  onRenameBook,
+  onUpdateBook,
   onDeleteBook,
   onBack,
 }: ManageBooksViewProps) {
-  const [newBookName, setNewBookName] = React.useState("")
-  const [editingId, setEditingId] = React.useState<AccountId | null>(null)
-  const [editingName, setEditingName] = React.useState("")
+  const [formOpen, setFormOpen] = React.useState(false)
+  const [editingBook, setEditingBook] = React.useState<AccountBook | null>(null)
+  const [name, setName] = React.useState("")
+  const [description, setDescription] = React.useState("")
+  const [color, setColor] = React.useState(BOOK_COLORS[0].hex)
+  const [icon, setIcon] = React.useState<BookIconKey>("wallet")
+
   const [confirmDeleteBook, setConfirmDeleteBook] =
     React.useState<AccountBook | null>(null)
 
@@ -60,220 +80,322 @@ export function ManageBooksView({
     return map
   }, [transactions])
 
-  const handleCreate = (e: React.FormEvent) => {
-    e.preventDefault()
-    const trimmed = newBookName.trim()
-    if (!trimmed) {
-      toast.error("Nama buku tidak boleh kosong.")
-      return
-    }
-    onAddBook(trimmed)
-    setNewBookName("")
+  const openAddDrawer = () => {
+    setEditingBook(null)
+    setName("")
+    setDescription("")
+    setColor(BOOK_COLORS[0].hex)
+    setIcon("wallet")
+    setFormOpen(true)
   }
 
-  const handleSaveRename = (id: AccountId) => {
-    const trimmed = editingName.trim()
+  const openEditDrawer = (book: AccountBook) => {
+    setEditingBook(book)
+    setName(book.label)
+    setDescription(book.description ?? "")
+    setColor(book.color ?? BOOK_COLORS[0].hex)
+    setIcon(book.icon ?? "wallet")
+    setFormOpen(true)
+  }
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    const trimmed = name.trim()
     if (!trimmed) {
       toast.error("Nama buku tidak boleh kosong.")
       return
     }
-    onRenameBook(id, trimmed)
-    setEditingId(null)
-    setEditingName("")
+
+    if (editingBook) {
+      onUpdateBook({
+        ...editingBook,
+        label: trimmed,
+        description: description.trim() || undefined,
+        color,
+        icon,
+      })
+    } else {
+      onAddBook({
+        label: trimmed,
+        description: description.trim() || undefined,
+        color,
+        icon,
+      })
+    }
+    setFormOpen(false)
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5">
+    <div className="mx-auto flex w-full max-w-2xl flex-col gap-5 pb-16">
       {/* Header */}
       <div className="flex items-center justify-between rounded-2xl bg-primary px-3 py-2.5 text-primary-foreground shadow-sm">
         <Button
           type="button"
           size="icon"
-          variant="secondary"
+          variant="ghost"
           onClick={onBack}
           aria-label="Kembali"
-          className="size-8 rounded-full bg-white text-primary shadow-xs hover:bg-white/90 hover:text-primary"
+          className="size-8 rounded-full bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/25 hover:text-primary-foreground"
         >
           <IconArrowLeft className="size-4" />
         </Button>
 
         <h2 className="text-xs font-bold tracking-[0.18em] uppercase">
-          KELOLA BUKU
+          Kelola Buku
         </h2>
 
-        <div className="size-8" />
+        <Button
+          type="button"
+          size="icon"
+          variant="ghost"
+          onClick={openAddDrawer}
+          aria-label="Tambah Buku"
+          className="size-8 rounded-full bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/25 hover:text-primary-foreground"
+        >
+          <IconPlus className="size-4" />
+        </Button>
       </div>
 
-      {/* Add Book Form */}
-      <Card className="gap-0 rounded-2xl border border-border/80 bg-card py-0 shadow-none">
-        <CardContent className="p-3.5">
-          <form onSubmit={handleCreate} className="flex items-center gap-2">
-            <Input
-              value={newBookName}
-              onChange={(e) => setNewBookName(e.target.value)}
-              placeholder="Tambah buku baru (mis. Investasi, Liburan)..."
-              aria-label="Nama buku baru"
-              className="h-9 rounded-xl border-border/70 bg-muted/40 text-sm shadow-none focus-visible:bg-background"
-            />
-            <Button
-              type="submit"
-              size="sm"
-              className="h-9 shrink-0 rounded-xl px-3.5 text-xs font-semibold"
+      {/* Minimalist Book Cards List */}
+      <div className="flex flex-col gap-2.5">
+        {books.map((book) => {
+          const isActive = book.id === selectedAccount
+          const stats = bookStats.get(book.id) ?? { count: 0, balance: 0 }
+          const cardColor = book.color ?? BOOK_COLORS[0].hex
+
+          return (
+            <div
+              key={book.id}
+              onClick={() => onSelectAccount(book.id)}
+              className={`flex cursor-pointer items-center justify-between gap-3 rounded-2xl border bg-card px-4 py-3 transition-colors ${
+                isActive
+                  ? "border-primary/60 ring-1 ring-primary/30"
+                  : "border-border/80 hover:bg-muted/40"
+              }`}
             >
-              <IconPlus className="size-4" />
-              <span>Tambah</span>
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-
-      {/* Books List */}
-      <section className="flex flex-col gap-2">
-        <div className="flex items-center justify-between px-1">
-          <span className="text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-            DAFTAR BUKU ({books.length})
-          </span>
-        </div>
-
-        <Card className="gap-0 overflow-hidden rounded-2xl border border-border/80 bg-card py-0 shadow-none">
-          <CardContent className="divide-y divide-border/60 p-0">
-            {books.map((book) => {
-              const isActive = book.id === selectedAccount
-              const isEditing = editingId === book.id
-              const stats = bookStats.get(book.id) ?? { count: 0, balance: 0 }
-              const displayLabel =
-                book.label.charAt(0) + book.label.slice(1).toLowerCase()
-
-              return (
+              <div className="flex min-w-0 items-center gap-3.5">
                 <div
-                  key={book.id}
-                  className={`flex items-center justify-between gap-3 px-4 py-3 transition-colors ${
-                    isActive ? "bg-primary/5" : "hover:bg-muted/40"
-                  }`}
+                  className="flex size-10 shrink-0 items-center justify-center rounded-full text-white shadow-xs"
+                  style={{ backgroundColor: cardColor }}
                 >
-                  <div
-                    onClick={() => {
-                      if (!isEditing) onSelectAccount(book.id)
-                    }}
-                    className={`flex min-w-0 flex-1 items-center gap-3 ${
-                      !isEditing ? "cursor-pointer" : ""
-                    }`}
-                  >
-                    <div
-                      className={`flex size-9 shrink-0 items-center justify-center rounded-full ${
-                        isActive
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-sky-500/15 text-sky-600 dark:text-sky-400"
-                      }`}
-                    >
-                      <IconWallet className="size-4.5" />
-                    </div>
+                  <BookIcon icon={book.icon} className="size-4.5" />
+                </div>
 
-                    {isEditing ? (
-                      <div className="flex flex-1 items-center gap-1.5">
-                        <Input
-                          value={editingName}
-                          onChange={(e) => setEditingName(e.target.value)}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault()
-                              handleSaveRename(book.id)
-                            } else if (e.key === "Escape") {
-                              setEditingId(null)
-                            }
-                          }}
-                          autoFocus
-                          className="h-8 text-sm"
-                        />
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="default"
-                          onClick={() => handleSaveRename(book.id)}
-                          aria-label="Simpan nama buku"
-                          className="size-8 shrink-0 rounded-lg"
-                        >
-                          <IconCheck className="size-4" />
-                        </Button>
-                        <Button
-                          type="button"
-                          size="icon"
-                          variant="ghost"
-                          onClick={() => setEditingId(null)}
-                          aria-label="Batal ubah nama"
-                          className="size-8 shrink-0 rounded-lg"
-                        >
-                          <IconX className="size-4" />
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="flex min-w-0 flex-col">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate text-sm font-semibold text-foreground">
-                            {displayLabel}
-                          </span>
-                          {book.isDefault && (
-                            <Badge
-                              variant="secondary"
-                              className="h-4.5 rounded-full px-2 text-[9px] font-bold uppercase"
-                            >
-                              Default
-                            </Badge>
-                          )}
-                          {isActive && (
-                            <Badge className="h-4.5 rounded-full px-2 text-[9px] font-bold uppercase">
-                              Aktif
-                            </Badge>
-                          )}
-                        </div>
-                        <span className="text-[11px] text-muted-foreground tabular-nums">
-                          {stats.count} transaksi • Saldo{" "}
-                          {formatRupiah(stats.balance)} • ID: {book.id}
-                        </span>
-                      </div>
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="truncate text-sm font-semibold text-foreground">
+                      {book.label}
+                    </span>
+                    {book.isDefault && (
+                      <Badge
+                        variant="secondary"
+                        className="h-4.5 gap-1 rounded-full px-2 text-[9px] font-bold uppercase"
+                      >
+                        <IconShield className="size-2.5" />
+                        <span>Utama</span>
+                      </Badge>
+                    )}
+                    {isActive && (
+                      <Badge className="h-4.5 rounded-full px-2 text-[9px] font-bold uppercase">
+                        Aktif
+                      </Badge>
                     )}
                   </div>
 
-                  {!isEditing && (
-                    <div className="flex shrink-0 items-center gap-1">
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        onClick={() => {
-                          setEditingId(book.id)
-                          setEditingName(displayLabel)
-                        }}
-                        aria-label={`Ubah nama ${displayLabel}`}
-                        className="size-8 rounded-full text-muted-foreground hover:text-foreground"
-                      >
-                        <IconPencil className="size-4" />
-                      </Button>
-
-                      <Button
-                        type="button"
-                        size="icon"
-                        variant="ghost"
-                        disabled={Boolean(book.isDefault) || books.length <= 1}
-                        onClick={() => setConfirmDeleteBook(book)}
-                        title={
-                          book.isDefault
-                            ? "Buku default tidak dapat dihapus"
-                            : `Hapus ${displayLabel}`
-                        }
-                        aria-label={`Hapus ${displayLabel}`}
-                        className="size-8 rounded-full text-muted-foreground hover:text-destructive disabled:opacity-30"
-                      >
-                        <IconTrash className="size-4" />
-                      </Button>
-                    </div>
+                  {book.description && (
+                    <span className="truncate text-xs text-muted-foreground">
+                      {book.description}
+                    </span>
                   )}
+
+                  <span className="text-[11px] text-muted-foreground tabular-nums">
+                    {stats.count} transaksi • Saldo{" "}
+                    <span
+                      className={
+                        stats.balance < 0
+                          ? "font-semibold text-rose-600 dark:text-rose-400"
+                          : "font-semibold text-foreground"
+                      }
+                    >
+                      {formatRupiah(stats.balance)}
+                    </span>
+                  </span>
                 </div>
-              )
-            })}
-          </CardContent>
-        </Card>
-      </section>
+              </div>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger
+                  render={
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      onClick={(e) => e.stopPropagation()}
+                      aria-label={`Opsi untuk ${book.label}`}
+                      className="size-8 shrink-0 rounded-full text-muted-foreground hover:text-foreground"
+                    />
+                  }
+                >
+                  <IconDotsVertical className="size-4" />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <DropdownMenuItem
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      openEditDrawer(book)
+                    }}
+                  >
+                    <IconPencil className="size-4" />
+                    <span>Edit Buku</span>
+                  </DropdownMenuItem>
+                  {!isActive && (
+                    <DropdownMenuItem
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        onSelectAccount(book.id)
+                      }}
+                    >
+                      <IconCheck className="size-4" />
+                      <span>Jadikan Aktif</span>
+                    </DropdownMenuItem>
+                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    disabled={Boolean(book.isDefault) || books.length <= 1}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setConfirmDeleteBook(book)
+                    }}
+                  >
+                    <IconTrash className="size-4" />
+                    <span>Hapus</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          )
+        })}
+      </div>
+
+      {/* Add Book Button */}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={openAddDrawer}
+        className="h-11 w-full rounded-2xl border-dashed border-border/90 bg-card/60 text-xs font-semibold tracking-wider text-muted-foreground uppercase hover:bg-card hover:text-foreground"
+      >
+        <IconPlus className="size-4" />
+        <span>Tambah Buku Baru</span>
+      </Button>
+
+      {/* Tambah / Edit Buku Drawer */}
+      <Drawer open={formOpen} onOpenChange={setFormOpen}>
+        <DrawerContent className="pb-6">
+          <div className="mx-auto w-full max-w-md px-4">
+            <DrawerHeader className="px-0 pb-4 pt-2 text-center">
+              <DrawerTitle className="text-center text-sm font-bold text-foreground">
+                {editingBook ? "Edit Buku" : "Tambah Buku"}
+              </DrawerTitle>
+            </DrawerHeader>
+
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+              <div className="flex flex-col gap-2.5">
+                <Input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Nama Buku"
+                  aria-label="Nama Buku"
+                  className="h-11 rounded-xl border-foreground/25 bg-card text-sm shadow-none"
+                />
+                <Input
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Keterangan (Opsional)"
+                  aria-label="Keterangan (Opsional)"
+                  className="h-11 rounded-xl border-foreground/25 bg-card text-sm shadow-none"
+                />
+              </div>
+
+              {/* WARNA */}
+              <div className="flex flex-col gap-2.5">
+                <div className="flex flex-col gap-1">
+                  <span className="text-[11px] font-bold tracking-[0.14em] text-foreground uppercase">
+                    WARNA
+                  </span>
+                  <span className="h-px w-full bg-border" />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3">
+                  {BOOK_COLORS.map((c) => {
+                    const active = color.toUpperCase() === c.hex.toUpperCase()
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setColor(c.hex)}
+                        title={c.label}
+                        aria-label={`Pilih warna ${c.label}`}
+                        className={`flex size-10 items-center justify-center rounded-full border-2 transition-transform hover:scale-105 ${
+                          active
+                            ? "border-foreground ring-2 ring-foreground/20"
+                            : "border-foreground/20"
+                        }`}
+                        style={{ backgroundColor: c.hex }}
+                      >
+                        {active && (
+                          <IconCheck className="size-4 text-white drop-shadow" />
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {/* IKON */}
+              <div className="flex flex-col gap-2.5">
+                <div className="flex flex-col gap-1">
+                  <span className="text-[11px] font-bold tracking-[0.14em] text-foreground uppercase">
+                    IKON
+                  </span>
+                  <span className="h-px w-full bg-border" />
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {BOOK_ICON_KEYS.map((iconKey) => {
+                    const active = icon === iconKey
+                    return (
+                      <button
+                        key={iconKey}
+                        type="button"
+                        onClick={() => setIcon(iconKey)}
+                        aria-label={`Pilih ikon ${iconKey}`}
+                        className={`flex size-11 items-center justify-center rounded-full border transition-colors ${
+                          active
+                            ? "border-foreground bg-primary text-primary-foreground"
+                            : "border-foreground/25 bg-card text-foreground hover:bg-muted"
+                        }`}
+                      >
+                        <BookIcon icon={iconKey} className="size-5" />
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <Button
+                type="submit"
+                className="mt-2 h-11 w-full rounded-full bg-primary text-xs font-bold tracking-[0.16em] text-primary-foreground uppercase hover:bg-primary/90"
+              >
+                SIMPAN BUKU
+              </Button>
+            </form>
+          </div>
+        </DrawerContent>
+      </Drawer>
 
       {/* Delete Confirmation (Modal on Desktop, Bottom Drawer on Mobile) */}
       <ResponsiveDialog
@@ -282,12 +404,7 @@ export function ManageBooksView({
           if (!open) setConfirmDeleteBook(null)
         }}
         headerCentered
-        title={`Hapus Buku ${
-          confirmDeleteBook
-            ? confirmDeleteBook.label.charAt(0) +
-              confirmDeleteBook.label.slice(1).toLowerCase()
-            : ""
-        }?`}
+        title={`Hapus Buku ${confirmDeleteBook ? confirmDeleteBook.label : ""}?`}
         description={
           confirmDeleteBook &&
           (bookStats.get(confirmDeleteBook.id)?.count ?? 0) > 0

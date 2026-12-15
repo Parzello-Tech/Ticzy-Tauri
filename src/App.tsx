@@ -32,10 +32,10 @@ import {
   dbAddBook,
   dbDeleteBook,
   dbInsertTransaction,
-  dbRenameBook,
   dbReplaceAllTransactions,
   dbRestoreTransactions,
   dbSoftDeleteTransactions,
+  dbUpdateBook,
   dbUpdateCategoryForTitle,
   dbUpdateTransaction,
   loadAppData,
@@ -280,25 +280,30 @@ export function App() {
     setDrawerOpen(true)
   }
 
-  const handleAddBook = (label: string) => {
+  const handleAddBook = (bookInput: Omit<AccountBook, "id">) => {
     const id = generateBookUuid()
-    const newBook: AccountBook = { id, label: label.toUpperCase() }
+    const newBook: AccountBook = {
+      id,
+      label: bookInput.label,
+      description: bookInput.description,
+      color: bookInput.color,
+      icon: bookInput.icon,
+    }
     setBooks((prev) => [...prev, newBook])
     void dbAddBook(newBook).catch((err) =>
       console.error("SQLite add book error:", err)
     )
-    toast.success(`Buku "${label}" berhasil ditambahkan.`)
+    toast.success(`Buku "${newBook.label}" berhasil ditambahkan.`)
   }
 
-  const handleRenameBook = (id: AccountId, label: string) => {
-    const upper = label.toUpperCase()
+  const handleUpdateBook = (updatedBook: AccountBook) => {
     setBooks((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, label: upper } : b))
+      prev.map((b) => (b.id === updatedBook.id ? updatedBook : b))
     )
-    void dbRenameBook(id, upper).catch((err) =>
-      console.error("SQLite rename book error:", err)
+    void dbUpdateBook(updatedBook).catch((err) =>
+      console.error("SQLite update book error:", err)
     )
-    toast.success(`Nama buku diubah menjadi "${label}".`)
+    toast.success(`Buku "${updatedBook.label}" berhasil diperbarui.`)
   }
 
   const handleDeleteBook = (id: AccountId) => {
@@ -386,7 +391,7 @@ export function App() {
                   transactions={transactions}
                   onSelectAccount={setSelectedAccount}
                   onAddBook={handleAddBook}
-                  onRenameBook={handleRenameBook}
+                  onUpdateBook={handleUpdateBook}
                   onDeleteBook={handleDeleteBook}
                   onBack={() => setBooksOpen(false)}
                 />

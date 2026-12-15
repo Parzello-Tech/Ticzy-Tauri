@@ -2,6 +2,7 @@ import Database from "@tauri-apps/plugin-sql"
 
 import {
   ACCOUNTS,
+  BOOK_COLORS,
   DEFAULT_BOOK_ID,
   formatTransactionDateMeta,
   generateBookUuid,
@@ -10,10 +11,22 @@ import {
   toBackupCategory,
   type AccountBook,
   type AccountId,
+  type BookIconKey,
   type CategoryKey,
   type TiczyTransaction,
   type TransactionType,
 } from "@/data/ticzy-data"
+
+function colorHexToInt(hex: string | undefined): number {
+  const clean = (hex ?? "#1E88E5").replace("#", "")
+  const parsed = parseInt(clean, 16)
+  return Number.isNaN(parsed) ? 0x1e88e5 : parsed
+}
+
+function intToColorHex(val: number | null | undefined): string {
+  if (!val || val === 21345) return BOOK_COLORS[0].hex
+  return `#${val.toString(16).padStart(6, "0").toUpperCase()}`
+}
 
 export const DEFAULT_USER_ID = "00000000-0000-4000-8000-000000000010"
 
@@ -194,9 +207,9 @@ async function initSchemaAndSeed(db: Database): Promise<void> {
           book.id,
           DEFAULT_USER_ID,
           book.label,
-          book.isDefault ? "Buku keuangan bawaan" : null,
-          21345,
-          "wallet",
+          book.description ?? null,
+          colorHexToInt(book.color),
+          book.icon ?? "wallet",
           book.isDefault ? 1 : 0,
         ]
       )
@@ -248,6 +261,9 @@ async function batchInsertTransactions(
 interface DbBookRow {
   id: string
   name: string
+  description: string | null
+  color: number
+  icon: string
   is_default: number
 }
 
@@ -325,7 +341,7 @@ export async function loadAppData(): Promise<{
   try {
     const db = await getDb()
     const bookRows = await db.select<DbBookRow[]>(
-      `SELECT id, name, is_default FROM books WHERE is_deleted = 0 ORDER BY is_default DESC, created_at ASC;`
+      `SELECT id, name, description, color, icon, is_default FROM books WHERE is_deleted = 0 ORDER BY is_default DESC, created_at ASC;`
     )
     const txRows = await db.select<DbTransactionRow[]>(
       `SELECT id, transaction_date, description, amount, type, book_id, category
@@ -339,6 +355,9 @@ export async function loadAppData(): Promise<{
         ? bookRows.map((b) => ({
             id: b.id,
             label: b.name,
+            description: b.description ?? undefined,
+            color: intToColorHex(b.color),
+            icon: (b.icon as BookIconKey) || "wallet",
             isDefault: b.is_default === 1 || b.id === DEFAULT_BOOK_ID,
           }))
         : ACCOUNTS
@@ -357,21 +376,38 @@ export async function dbAddBook(book: AccountBook): Promise<void> {
   if (!isTauriRuntime()) return
   const db = await getDb()
   await db.execute(
-    `INSERT INTO books (id, user_id, name, color, icon, is_default, is_deleted)
-     VALUES ($1, $2, $3, 21345, 'wallet', $4, 0);`,
-    [book.id, DEFAULT_USER_ID, book.label, book.isDefault ? 1 : 0]
+    `INSERT INTO books (id, user_id, name, description, color, icon, is_default, is_deleted)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, 0);`,
+    [
+      book.id,
+      DEFAULT_USER_ID,
+      book.label,
+      book.description ?? null,
+      colorHexToInt(book.color),
+      book.icon ?? "wallet",
+      book.isDefault ? 1 : 0,
+    ]
   )
 }
 
-export async function dbRenameBook(
-  id: AccountId,
-  label: string
-): Promise<void> {
+export async function dbUpdateBook(book: AccountBook): Promise<void> {
   if (!isTauriRuntime()) return
   const db = await getDb()
   await db.execute(
-    `UPDATE books SET name = $1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = $2;`,
-    [label, id]
+    `UPDATE books
+     SET name = $1,
+         description = $2,
+         color = $3,
+         icon = $4,
+         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+     WHERE id = $5;`,
+    [
+      book.label,
+      book.description ?? null,
+      colorHexToInt(book.color),
+      book.icon ?? "wallet",
+      book.id,
+    ]
   )
 }
 

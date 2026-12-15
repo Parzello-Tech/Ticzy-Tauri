@@ -11,12 +11,12 @@ import {
   IconShare,
   IconSun,
   IconUser,
-  IconWallet,
 } from "@tabler/icons-react"
 import { useTheme } from "next-themes"
 import { toast } from "sonner"
 
 import type { TiczyTab } from "@/components/nav-main"
+import { BookIcon } from "@/components/ticzy/book-icon"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -154,15 +154,18 @@ export function AppSidebar({
             }
           >
             <div className="flex items-center gap-2.5">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sky-500 text-white">
-                <IconWallet className="size-4.5" />
+              <div
+                className="flex size-9 shrink-0 items-center justify-center rounded-full text-white"
+                style={{ backgroundColor: currentAccount.color ?? "#1E88E5" }}
+              >
+                <BookIcon icon={currentAccount.icon} className="size-4.5" />
               </div>
               <div className="flex flex-col">
                 <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                   BUKU AKTIF
                 </span>
                 <span className="text-sm font-bold leading-tight text-foreground">
-                  {accountDisplayName}
+                  {currentAccount.label}
                 </span>
               </div>
             </div>

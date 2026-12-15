@@ -1,7 +1,42 @@
+export type BookIconKey =
+  | "wallet"
+  | "briefcase"
+  | "home"
+  | "plane"
+  | "cart"
+  | "gift"
+  | "heart"
+  | "star"
+
+export const BOOK_COLORS: { id: number; hex: string; label: string }[] = [
+  { id: 1, hex: "#1E88E5", label: "Biru" },
+  { id: 2, hex: "#43A047", label: "Hijau" },
+  { id: 3, hex: "#E53935", label: "Merah" },
+  { id: 4, hex: "#FB8C00", label: "Oranye" },
+  { id: 5, hex: "#8E24AA", label: "Ungu" },
+  { id: 6, hex: "#6D4C41", label: "Cokelat" },
+  { id: 7, hex: "#546E7A", label: "Abu-abu" },
+  { id: 8, hex: "#D81B60", label: "Pink" },
+]
+
+export const BOOK_ICON_KEYS: BookIconKey[] = [
+  "wallet",
+  "briefcase",
+  "home",
+  "plane",
+  "cart",
+  "gift",
+  "heart",
+  "star",
+]
+
 export type AccountId = string
 export interface AccountBook {
   id: AccountId
   label: string
+  description?: string
+  color?: string
+  icon?: BookIconKey
   isDefault?: boolean
 }
 export type PeriodId = string
@@ -95,8 +130,6 @@ export interface TiczyTransaction {
 }
 
 export const DEFAULT_BOOK_ID = "00000000-0000-4000-8000-000000000001"
-export const BISNIS_BOOK_ID = "00000000-0000-4000-8000-000000000002"
-export const TABUNGAN_BOOK_ID = "00000000-0000-4000-8000-000000000003"
 
 export function generateBookUuid(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -110,9 +143,14 @@ export function generateBookUuid(): string {
 }
 
 export const ACCOUNTS: AccountBook[] = [
-  { id: DEFAULT_BOOK_ID, label: "PRIBADI", isDefault: true },
-  { id: BISNIS_BOOK_ID, label: "BISNIS" },
-  { id: TABUNGAN_BOOK_ID, label: "TABUNGAN" },
+  {
+    id: DEFAULT_BOOK_ID,
+    label: "Pribadi",
+    description: "Buku keuangan pribadi default",
+    color: "#1E88E5",
+    icon: "wallet",
+    isDefault: true,
+  },
 ]
 
 export const STATIC_PERIODS: { id: PeriodId; label: string }[] = [
