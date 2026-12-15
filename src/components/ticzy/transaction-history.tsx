@@ -1,10 +1,11 @@
 import * as React from "react"
-import { IconCheckbox, IconTrash, IconX } from "@tabler/icons-react"
+import { IconCheckbox, IconPlus, IconSearch, IconTrash, IconX } from "@tabler/icons-react"
 
 import { TransactionItemRow } from "@/components/ticzy/transaction-item-row"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
 import {
   Select,
   SelectContent,
@@ -20,6 +21,7 @@ interface TransactionHistoryProps {
   transactions: TiczyTransaction[]
   typeFilter: TypeFilter
   onTypeFilterChange: (value: TypeFilter) => void
+  onAddTransaction?: () => void
   onSelectTitle?: (title: string) => void
   onEdit: (tx: TiczyTransaction) => void
   onDelete: (tx: TiczyTransaction) => void
@@ -30,6 +32,7 @@ export function TransactionHistory({
   transactions,
   typeFilter,
   onTypeFilterChange,
+  onAddTransaction,
   onSelectTitle,
   onEdit,
   onDelete,
@@ -37,14 +40,26 @@ export function TransactionHistory({
 }: TransactionHistoryProps) {
   const [selectionMode, setSelectionMode] = React.useState(false)
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set())
+  const [searchQuery, setSearchQuery] = React.useState("")
+
+  const searchedTransactions = React.useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    if (!q) return transactions
+    return transactions.filter(
+      (tx) =>
+        tx.title.toLowerCase().includes(q) ||
+        tx.dateLabel.toLowerCase().includes(q) ||
+        tx.category.toLowerCase().includes(q)
+    )
+  }, [transactions, searchQuery])
 
   React.useEffect(() => {
     setSelectedIds((prev) => {
       if (prev.size === 0) return prev
-      const visibleSet = new Set(transactions.map((t) => t.id))
+      const visibleSet = new Set(searchedTransactions.map((t) => t.id))
       return new Set(Array.from(prev).filter((id) => visibleSet.has(id)))
     })
-  }, [transactions])
+  }, [searchedTransactions])
 
   const grouped = React.useMemo(() => {
     const map = new Map<
@@ -52,7 +67,7 @@ export function TransactionHistory({
       { groupLabel: string; netTotal: number; items: TiczyTransaction[] }
     >()
 
-    for (const tx of transactions) {
+    for (const tx of searchedTransactions) {
       const existing = map.get(tx.dateIso)
       const signedAmount = tx.type === "income" ? tx.amount : -tx.amount
       if (existing) {
@@ -70,7 +85,7 @@ export function TransactionHistory({
     return Array.from(map.entries())
       .sort(([a], [b]) => b.localeCompare(a))
       .map(([, group]) => group)
-  }, [transactions])
+  }, [searchedTransactions])
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -92,13 +107,14 @@ export function TransactionHistory({
   }
 
   const allSelected =
-    transactions.length > 0 && selectedIds.size === transactions.length
+    searchedTransactions.length > 0 &&
+    selectedIds.size === searchedTransactions.length
 
   const toggleSelectAll = () => {
     if (allSelected) {
       setSelectedIds(new Set())
     } else {
-      setSelectedIds(new Set(transactions.map((t) => t.id)))
+      setSelectedIds(new Set(searchedTransactions.map((t) => t.id)))
     }
   }
 
@@ -127,7 +143,7 @@ export function TransactionHistory({
             variant="secondary"
             className="h-5 rounded-full px-2 text-[11px] font-semibold tabular-nums"
           >
-            {transactions.length}
+            {searchedTransactions.length}
           </Badge>
         </div>
 
@@ -163,9 +179,47 @@ export function TransactionHistory({
         </div>
       </div>
 
-      {/* Bulk Action Bar when in selection mode (sticky on scroll) */}
-      {selectionMode && (
-        <div className="sticky top-2 z-30 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background/95 px-3 py-1.5 shadow-sm backdrop-blur-md">
+      {/* Sticky Search Bar & Bulk Action Bar */}
+      <div className="sticky top-2 z-30 flex flex-col gap-2">
+        <div className="relative rounded-lg bg-background/95 shadow-xs backdrop-blur-md">
+          <IconSearch className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari transaksi..."
+            aria-label="Cari transaksi"
+            className="h-8 rounded-lg border-border/70 bg-muted/40 pr-8 pl-8 text-xs shadow-none placeholder:text-muted-foreground/80 focus-visible:bg-background"
+          />
+          {searchQuery && (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              onClick={() => setSearchQuery("")}
+              aria-label="Hapus pencarian"
+              className="absolute top-1/2 right-1 size-6 -translate-y-1/2 rounded-full text-muted-foreground hover:text-foreground"
+            >
+              <IconX className="size-3.5" />
+            </Button>
+          )}
+        </div>
+
+        {onAddTransaction && !selectionMode && (
+          <Button
+            type="button"
+            size="sm"
+            onClick={onAddTransaction}
+            className="hidden h-8 w-full rounded-lg bg-primary text-xs font-semibold text-primary-foreground shadow-xs hover:bg-primary/90 md:inline-flex"
+          >
+            <IconPlus className="size-3.5" />
+            <span>Catat Transaksi Baru</span>
+          </Button>
+        )}
+
+        {/* Bulk Action Bar when in selection mode */}
+        {selectionMode && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background/95 px-3 py-1.5 shadow-sm backdrop-blur-md">
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold tabular-nums">
               {selectedIds.size} dipilih
@@ -205,7 +259,8 @@ export function TransactionHistory({
             </Button>
           </div>
         </div>
-      )}
+        )}
+      </div>
 
       {/* Grouped List */}
       {grouped.length === 0 ? (

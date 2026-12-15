@@ -1,5 +1,14 @@
 import * as React from "react"
-import { IconPlus, IconSparkles, IconTrendingDown, IconUser } from "@tabler/icons-react"
+import {
+  IconDeviceDesktop,
+  IconMoon,
+  IconPlus,
+  IconSparkles,
+  IconSun,
+  IconTrendingDown,
+  IconUser,
+} from "@tabler/icons-react"
+import { useTheme } from "next-themes"
 import { toast } from "sonner"
 
 import { AppSidebar } from "@/components/app-sidebar"
@@ -34,6 +43,7 @@ import {
 } from "@/data/ticzy-data"
 
 export function App() {
+  const { theme, setTheme } = useTheme()
   const [activeTab, setActiveTab] = React.useState<TiczyTab>("beranda")
   const [selectedAccount, setSelectedAccount] =
     React.useState<AccountId>("pribadi")
@@ -175,7 +185,7 @@ export function App() {
           onAddTransaction={openAddDrawer}
         />
         <SidebarInset>
-          <SiteHeader onAddTransaction={openAddDrawer} />
+          <SiteHeader />
 
           <div className="flex flex-1 flex-col pb-20 md:pb-6">
             <div className="mx-auto w-full max-w-6xl px-4 py-4 lg:px-6">
@@ -219,6 +229,7 @@ export function App() {
                       transactions={filteredTransactions}
                       typeFilter={typeFilter}
                       onTypeFilterChange={setTypeFilter}
+                      onAddTransaction={openAddDrawer}
                       onSelectTitle={setDetailTitle}
                       onEdit={openEditDrawer}
                       onDelete={handleDeleteTransaction}
@@ -312,6 +323,48 @@ export function App() {
                           pribadi@ticzy.app • Tersinkronisasi
                         </span>
                       </div>
+                    </CardContent>
+                  </Card>
+
+                  <Card className="rounded-xl">
+                    <CardHeader className="pb-2">
+                      <CardTitle className="text-sm font-semibold">
+                        Tema Tampilan
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="grid grid-cols-3 gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={theme === "light" ? "default" : "outline"}
+                        onClick={() => setTheme("light")}
+                        className="rounded-lg"
+                      >
+                        <IconSun className="size-4" />
+                        <span>Terang</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={theme === "dark" ? "default" : "outline"}
+                        onClick={() => setTheme("dark")}
+                        className="rounded-lg"
+                      >
+                        <IconMoon className="size-4" />
+                        <span>Gelap</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={
+                          !theme || theme === "system" ? "default" : "outline"
+                        }
+                        onClick={() => setTheme("system")}
+                        className="rounded-lg"
+                      >
+                        <IconDeviceDesktop className="size-4" />
+                        <span>Sistem</span>
+                      </Button>
                     </CardContent>
                   </Card>
                 </section>
