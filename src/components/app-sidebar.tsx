@@ -39,6 +39,7 @@ import { ACCOUNTS, type AccountId } from "@/data/ticzy-data"
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   activeTab?: TiczyTab
   onSelectTab?: (tab: TiczyTab) => void
+  onOpenSettings?: () => void
   onAddTransaction?: () => void
   selectedAccount?: AccountId
   onSelectAccount?: (account: AccountId) => void
@@ -49,6 +50,7 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
 export function AppSidebar({
   activeTab = "beranda",
   onSelectTab,
+  onOpenSettings,
   selectedAccount = "pribadi",
   onSelectAccount,
   onExportJson,
@@ -143,7 +145,10 @@ export function AppSidebar({
       id: "pengaturan",
       label: "Pengaturan",
       icon: <IconSettings className="size-4" />,
-      onClick: () => navigateTo("profil"),
+      onClick: () => {
+        onOpenSettings?.()
+        setOpenMobile(false)
+      },
     },
   ]
 

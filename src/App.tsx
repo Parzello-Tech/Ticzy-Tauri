@@ -19,6 +19,7 @@ import { FinancialRecapView } from "@/components/ticzy/financial-recap-view"
 import { MobileBottomNav } from "@/components/ticzy/mobile-bottom-nav"
 import { MonthlyCashflowChart } from "@/components/ticzy/monthly-cashflow-chart"
 import { PeriodFilter } from "@/components/ticzy/period-filter"
+import { SettingsView } from "@/components/ticzy/settings-view"
 import { TransactionDetailView } from "@/components/ticzy/transaction-detail-view"
 import {
   TransactionHistory,
@@ -52,6 +53,7 @@ export function App() {
   const [editingTransaction, setEditingTransaction] =
     React.useState<TiczyTransaction | null>(null)
   const [detailTitle, setDetailTitle] = React.useState<string | null>(null)
+  const [settingsOpen, setSettingsOpen] = React.useState(false)
 
   const periodTransactions = React.useMemo(() => {
     return transactions.filter((tx) => {
@@ -180,6 +182,7 @@ export function App() {
   const handleSelectTab = (tab: TiczyTab) => {
     setActiveTab(tab)
     setDetailTitle(null)
+    setSettingsOpen(false)
   }
 
   return (
@@ -196,6 +199,10 @@ export function App() {
           variant="inset"
           activeTab={activeTab}
           onSelectTab={handleSelectTab}
+          onOpenSettings={() => {
+            setDetailTitle(null)
+            setSettingsOpen(true)
+          }}
           onAddTransaction={openAddDrawer}
           selectedAccount={selectedAccount}
           onSelectAccount={setSelectedAccount}
@@ -207,7 +214,9 @@ export function App() {
 
           <div className="flex flex-1 flex-col pb-20 md:pb-6">
             <div className="mx-auto w-full max-w-6xl px-4 py-4 lg:px-6">
-              {detailTitle ? (
+              {settingsOpen ? (
+                <SettingsView onBack={() => setSettingsOpen(false)} />
+              ) : detailTitle ? (
                 <TransactionDetailView
                   title={detailTitle}
                   transactions={transactions.filter(
