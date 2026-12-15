@@ -6,10 +6,10 @@ import {
   IconHome,
   IconLayoutGrid,
   IconLogout,
+  IconReportAnalytics,
   IconSelector,
   IconSettings,
   IconShare,
-  IconSparkles,
   IconSun,
   IconTrash,
   IconUpload,
@@ -83,8 +83,8 @@ export function AppSidebar({
     },
     {
       id: "insight",
-      label: "Smart Insight",
-      icon: <IconSparkles className="size-4" />,
+      label: "Recap Keuangan",
+      icon: <IconReportAnalytics className="size-4" />,
     },
     { id: "profil", label: "Profil", icon: <IconUser className="size-4" /> },
   ]

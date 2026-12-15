@@ -1,7 +1,7 @@
 import {
   IconHome,
   IconLayoutGrid,
-  IconSparkles,
+  IconReportAnalytics,
   IconUser,
 } from "@tabler/icons-react"
 import type { TiczyTab } from "@/components/nav-main"
@@ -20,8 +20,8 @@ const NAV_ITEMS: { id: TiczyTab; label: string; icon: React.ReactNode }[] = [
   },
   {
     id: "insight",
-    label: "Insight",
-    icon: <IconSparkles className="size-5" />,
+    label: "Recap",
+    icon: <IconReportAnalytics className="size-5" />,
   },
   { id: "profil", label: "Profil", icon: <IconUser className="size-5" /> },
 ]

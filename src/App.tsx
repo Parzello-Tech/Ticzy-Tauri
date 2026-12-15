@@ -3,21 +3,19 @@ import {
   IconDeviceDesktop,
   IconMoon,
   IconPlus,
-  IconSparkles,
   IconSun,
-  IconTrendingDown,
   IconUser,
 } from "@tabler/icons-react"
 import { useTheme } from "next-themes"
 import { toast } from "sonner"
 
 import { AppSidebar } from "@/components/app-sidebar"
-import { ChartAreaInteractive } from "@/components/chart-area-interactive"
 import type { TiczyTab } from "@/components/nav-main"
 import { SiteHeader } from "@/components/site-header"
 import { AddTransactionDrawer } from "@/components/ticzy/add-transaction-drawer"
 import { BalanceHeroCard } from "@/components/ticzy/balance-hero-card"
 import { CategoryView } from "@/components/ticzy/category-view"
+import { FinancialRecapView } from "@/components/ticzy/financial-recap-view"
 import { MobileBottomNav } from "@/components/ticzy/mobile-bottom-nav"
 import { MonthlyCashflowChart } from "@/components/ticzy/monthly-cashflow-chart"
 import { PeriodFilter } from "@/components/ticzy/period-filter"
@@ -32,7 +30,6 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {
-  formatRupiah,
   INITIAL_TRANSACTIONS,
   TODAY_ISO,
   type AccountId,
@@ -270,34 +267,13 @@ export function App() {
                   onDelete={handleDeleteTransaction}
                 />
               ) : activeTab === "insight" ? (
-                <section className="mx-auto flex max-w-4xl flex-col gap-4">
-                  <div className="flex items-center gap-2">
-                    <span className="h-3.5 w-1 rounded-full bg-foreground" />
-                    <h2 className="text-xs font-bold tracking-[0.14em] uppercase">
-                      SMART INSIGHT
-                    </h2>
-                  </div>
-
-                  <Card className="rounded-xl">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="flex items-center gap-2 text-base">
-                        {totalIncome - totalExpense < 0 ? (
-                          <IconTrendingDown className="size-5 text-rose-500" />
-                        ) : (
-                          <IconSparkles className="size-5 text-emerald-500" />
-                        )}
-                        <span>Analisis Arus Kas</span>
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="text-sm text-muted-foreground">
-                      {totalIncome - totalExpense < 0
-                        ? `Pengeluaranmu pada periode ini sebesar ${formatRupiah(totalExpense)} dengan pemasukan ${formatRupiah(totalIncome)}. Pertimbangkan untuk meninjau kategori pengeluaran terbesar.`
-                        : `Saldo bersihmu positif sebesar ${formatRupiah(totalIncome - totalExpense)}. Arus kas bulan ini terjaga dengan baik.`}
-                    </CardContent>
-                  </Card>
-
-                  <ChartAreaInteractive />
-                </section>
+                <FinancialRecapView
+                  allTransactions={transactions}
+                  periodTransactions={periodTransactions}
+                  selectedAccount={selectedAccount}
+                  selectedPeriod={selectedPeriod}
+                  onSelectPeriod={setSelectedPeriod}
+                />
               ) : (
                 <section className="mx-auto flex max-w-2xl flex-col gap-4">
                   <div className="flex items-center gap-2">
