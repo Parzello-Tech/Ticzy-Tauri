@@ -1,18 +1,19 @@
+import * as React from "react"
+
 import { Button } from "@/components/ui/button"
-import { PERIODS, type PeriodId } from "@/data/ticzy-data"
+import type { PeriodId } from "@/data/ticzy-data"
 
 interface PeriodFilterProps {
+  monthPeriods: { id: string; label: string }[]
   selectedPeriod: PeriodId
   onSelectPeriod: (period: PeriodId) => void
 }
 
 export function PeriodFilter({
+  monthPeriods,
   selectedPeriod,
   onSelectPeriod,
 }: PeriodFilterProps) {
-  const mainPeriods = PERIODS.filter((p) => p.id !== "semua")
-  const allPeriod = PERIODS.find((p) => p.id === "semua")!
-
   return (
     <section className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
@@ -21,41 +22,59 @@ export function PeriodFilter({
         </h2>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1 rounded-xl bg-muted/60 p-1">
-        {mainPeriods.map((period) => {
+      <div
+        onWheel={(e) => {
+          if (e.deltaY !== 0) {
+            e.currentTarget.scrollLeft += e.deltaY
+          }
+        }}
+        className="no-scrollbar-mobile flex touch-pan-x items-center gap-1.5 overflow-x-auto pb-1"
+      >
+        {monthPeriods.map((period, idx) => {
           const active = selectedPeriod === period.id
+          const currYear = period.id.slice(0, 4)
+          const prevYear =
+            idx > 0 ? monthPeriods[idx - 1].id.slice(0, 4) : currYear
+          const yearChanged = idx > 0 && currYear !== prevYear
+
           return (
-            <Button
-              key={period.id}
-              type="button"
-              size="sm"
-              variant={active ? "default" : "ghost"}
-              onClick={() => onSelectPeriod(period.id)}
-              className={`h-7 shrink-0 rounded-lg px-2.5 text-[11px] font-semibold tracking-wider uppercase ${
-                active
-                  ? "shadow-xs"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
-            >
-              {period.label}
-            </Button>
+            <React.Fragment key={period.id}>
+              {yearChanged && (
+                <span className="mx-0.5 h-5 w-px shrink-0 bg-border" />
+              )}
+              <Button
+                type="button"
+                size="sm"
+                variant={active ? "default" : "outline"}
+                onClick={() => onSelectPeriod(period.id)}
+                className={`h-8 shrink-0 rounded-full px-3 text-[11px] font-semibold tracking-wider uppercase ${
+                  active
+                    ? "border border-primary shadow-sm"
+                    : "border-border/80 bg-card text-foreground shadow-xs hover:bg-accent"
+                }`}
+              >
+                {period.label}
+              </Button>
+            </React.Fragment>
           )
         })}
 
-        <span className="mx-0.5 h-4 w-px shrink-0 bg-border" />
+        {monthPeriods.length > 0 && (
+          <span className="mx-0.5 h-5 w-px shrink-0 bg-border" />
+        )}
 
         <Button
           type="button"
           size="sm"
-          variant={selectedPeriod === allPeriod.id ? "default" : "ghost"}
-          onClick={() => onSelectPeriod(allPeriod.id)}
-          className={`h-7 shrink-0 rounded-lg px-2.5 text-[11px] font-semibold tracking-wider uppercase ${
-            selectedPeriod === allPeriod.id
-              ? "shadow-xs"
-              : "text-muted-foreground hover:text-foreground"
+          variant={selectedPeriod === "semua" ? "default" : "outline"}
+          onClick={() => onSelectPeriod("semua")}
+          className={`h-8 shrink-0 rounded-full px-3 text-[11px] font-semibold tracking-wider uppercase ${
+            selectedPeriod === "semua"
+              ? "border border-primary shadow-sm"
+              : "border-border/80 bg-card text-foreground shadow-xs hover:bg-accent"
           }`}
         >
-          {allPeriod.label}
+          SEMUA
         </Button>
       </div>
     </section>

@@ -139,7 +139,11 @@ export function TransactionItemRow({
         clearHoldTimer()
         holdTimerRef.current = window.setTimeout(() => {
           holdTriggeredRef.current = true
-          setMenuOpen(true)
+          if (onStartSelection) {
+            onStartSelection(tx.id)
+          } else {
+            setMenuOpen(true)
+          }
           holdTimerRef.current = null
         }, 450)
       }}
@@ -206,10 +210,14 @@ export function TransactionItemRow({
             >
               <IconDotsVertical className="size-3.5" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent
+              align="end"
+              onClick={(e) => e.stopPropagation()}
+            >
               {onEdit && (
                 <DropdownMenuItem
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.stopPropagation()
                     setMenuOpen(false)
                     onEdit(tx)
                   }}
@@ -220,7 +228,8 @@ export function TransactionItemRow({
               )}
               {onStartSelection && (
                 <DropdownMenuItem
-                  onClick={() => {
+                  onClick={(e) => {
+                    e.stopPropagation()
                     setMenuOpen(false)
                     onStartSelection(tx.id)
                   }}
@@ -234,7 +243,8 @@ export function TransactionItemRow({
                   {(onEdit || onStartSelection) && <DropdownMenuSeparator />}
                   <DropdownMenuItem
                     variant="destructive"
-                    onClick={() => {
+                    onClick={(e) => {
+                      e.stopPropagation()
                       setMenuOpen(false)
                       onDelete(tx)
                     }}

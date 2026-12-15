@@ -210,7 +210,7 @@ export function TransactionHistory({
 
       {/* Sticky Search Bar & Bulk Action Bar */}
       <div className="sticky top-16 z-30 flex flex-col gap-2 md:top-2">
-        <div className="relative rounded-full bg-background/95 shadow-xs backdrop-blur-md">
+        <div className="relative rounded-full bg-card shadow-xs">
           <IconSearch className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
@@ -218,7 +218,7 @@ export function TransactionHistory({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari transaksi..."
             aria-label="Cari transaksi"
-            className="h-10 rounded-full border-border/70 bg-muted/40 pr-10 pl-10 text-sm shadow-none placeholder:text-muted-foreground/80 focus-visible:bg-background"
+            className="h-10 rounded-full border-border/80 bg-card pr-10 pl-10 text-sm shadow-none placeholder:text-muted-foreground/80 focus-visible:bg-card"
           />
           {searchQuery && (
             <Button
@@ -248,7 +248,7 @@ export function TransactionHistory({
 
         {/* Bulk Action Bar when in selection mode */}
         {selectionMode && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-background/95 px-3 py-1.5 shadow-sm backdrop-blur-md">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-card px-3 py-1.5 shadow-sm">
           <div className="flex items-center gap-2">
             <span className="text-xs font-semibold tabular-nums">
               {selectedIds.size} dipilih
@@ -305,13 +305,25 @@ export function TransactionHistory({
         </Card>
       ) : (
         <div className="flex flex-col gap-3.5">
-          {grouped.map((group) => {
+          {grouped.map((group, idx) => {
             const isGroupNegative = group.netTotal < 0
+            const currYear = group.items[0].dateIso.slice(0, 4)
+            const prevYear =
+              idx > 0 ? grouped[idx - 1].items[0].dateIso.slice(0, 4) : currYear
+            const yearChanged = idx > 0 && currYear !== prevYear
+
             return (
-              <div
-                key={group.groupLabel + group.items[0].dateIso}
-                className="flex flex-col gap-2"
-              >
+              <React.Fragment key={group.groupLabel + group.items[0].dateIso}>
+                {yearChanged && (
+                  <div className="flex items-center gap-2 py-1">
+                    <span className="h-px flex-1 bg-border" />
+                    <span className="text-[11px] font-bold tracking-widest text-muted-foreground">
+                      {currYear}
+                    </span>
+                    <span className="h-px flex-1 bg-border" />
+                  </div>
+                )}
+                <div className="flex flex-col gap-2">
                 {/* Date Group Header */}
                 <div className="flex items-center justify-between px-1">
                   <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
@@ -347,7 +359,8 @@ export function TransactionHistory({
                     ))}
                   </CardContent>
                 </Card>
-              </div>
+                </div>
+              </React.Fragment>
             )
           })}
 

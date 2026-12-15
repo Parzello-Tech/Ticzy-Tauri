@@ -131,3 +131,15 @@
     @apply font-sans;
     }
 }
+
+@layer utilities {
+  @media (max-width: 767px) {
+    .no-scrollbar-mobile::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar-mobile {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  }
+}

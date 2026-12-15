@@ -34,6 +34,7 @@ const CATEGORY_LABELS: Record<CategoryKey, string> = {
 interface FinancialRecapViewProps {
   allTransactions: TiczyTransaction[]
   periodTransactions: TiczyTransaction[]
+  monthPeriods: { id: string; label: string }[]
   selectedAccount: AccountId
   selectedPeriod: PeriodId
   onSelectPeriod: (period: PeriodId) => void
@@ -42,6 +43,7 @@ interface FinancialRecapViewProps {
 export function FinancialRecapView({
   allTransactions,
   periodTransactions,
+  monthPeriods,
   selectedAccount,
   selectedPeriod,
   onSelectPeriod,
@@ -110,6 +112,7 @@ export function FinancialRecapView({
 
       {/* Period Filter */}
       <PeriodFilter
+        monthPeriods={monthPeriods}
         selectedPeriod={selectedPeriod}
         onSelectPeriod={onSelectPeriod}
       />

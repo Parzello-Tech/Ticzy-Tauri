@@ -141,8 +141,8 @@ export function BalanceHeroCard({
 
         {/* Income & Expense Sub-cards */}
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="flex flex-col gap-0.5 rounded-xl bg-primary-foreground/10 px-3 py-2 text-primary-foreground">
-            <div className="flex items-center gap-1 text-[10px] font-medium tracking-wider text-emerald-200 uppercase">
+          <div className="flex flex-col gap-0.5 rounded-xl bg-neutral-950/75 px-3 py-2 text-white">
+            <div className="flex items-center gap-1 text-[10px] font-medium tracking-wider text-emerald-300 uppercase">
               <IconArrowDown className="size-3" />
               <span>PEMASUKAN</span>
             </div>
@@ -151,8 +151,8 @@ export function BalanceHeroCard({
             </span>
           </div>
 
-          <div className="flex flex-col gap-0.5 rounded-xl bg-primary-foreground/10 px-3 py-2 text-primary-foreground">
-            <div className="flex items-center gap-1 text-[10px] font-medium tracking-wider text-rose-200 uppercase">
+          <div className="flex flex-col gap-0.5 rounded-xl bg-neutral-950/75 px-3 py-2 text-white">
+            <div className="flex items-center gap-1 text-[10px] font-medium tracking-wider text-rose-300 uppercase">
               <IconArrowUp className="size-3" />
               <span>PENGELUARAN</span>
             </div>

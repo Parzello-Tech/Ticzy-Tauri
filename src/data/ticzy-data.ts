@@ -4,16 +4,19 @@ export interface AccountBook {
   label: string
   isDefault?: boolean
 }
-export type PeriodId =
-  | "hari-ini"
-  | "sep-26"
-  | "okt-26"
-  | "nov-26"
-  | "des-26"
-  | "semua"
+export type PeriodId = string
 export type TransactionType = "income" | "expense"
 
-export const TODAY_ISO = "2026-12-15"
+function getLocalTodayIso(): string {
+  const now = new Date()
+  const y = now.getFullYear()
+  const m = String(now.getMonth() + 1).padStart(2, "0")
+  const d = String(now.getDate()).padStart(2, "0")
+  return `${y}-${m}-${d}`
+}
+
+export const TODAY_ISO = getLocalTodayIso()
+export const CURRENT_MONTH_ID = TODAY_ISO.slice(0, 7)
 export type CategoryKey =
   | "gym"
   | "coffee"
@@ -59,12 +62,8 @@ export const ACCOUNTS: AccountBook[] = [
   { id: TABUNGAN_BOOK_ID, label: "TABUNGAN" },
 ]
 
-export const PERIODS: { id: PeriodId; label: string }[] = [
+export const STATIC_PERIODS: { id: PeriodId; label: string }[] = [
   { id: "hari-ini", label: "HARI INI" },
-  { id: "sep-26", label: "SEP 26" },
-  { id: "okt-26", label: "OKT 26" },
-  { id: "nov-26", label: "NOV 26" },
-  { id: "des-26", label: "DES 26" },
   { id: "semua", label: "SEMUA" },
 ]
 
@@ -447,13 +446,33 @@ export function formatTransactionDateMeta(isoDate: string): {
   if (isoDate === TODAY_ISO) groupLabel = "HARI INI"
   else if (isoDate === "2026-12-14") groupLabel = "KEMARIN"
 
-  let periodId = `${y}-${String(m).padStart(2, "0")}`
-  if (y === 2026 && m === 9) periodId = "sep-26"
-  else if (y === 2026 && m === 10) periodId = "okt-26"
-  else if (y === 2026 && m === 11) periodId = "nov-26"
-  else if (y === 2026 && m === 12) periodId = "des-26"
+  const periodId = `${y}-${String(m).padStart(2, "0")}`
 
   return { dateLabel, groupLabel, periodId }
+}
+
+export function formatPeriodLabel(periodId: PeriodId): string {
+  if (periodId === "semua") return "SEMUA"
+  const [y, m] = periodId.split("-").map(Number)
+  if (!y || !m) return periodId.toUpperCase()
+  const monthName = (MONTH_SHORT_ID[m - 1] ?? "DES").toUpperCase()
+  const shortYear = String(y).slice(-2)
+  return `${monthName} ${shortYear}`
+}
+
+export function getAvailableMonthPeriods(
+  transactions: TiczyTransaction[],
+  accountId: AccountId
+): { id: string; label: string }[] {
+  const monthSet = new Set<string>()
+  for (const tx of transactions) {
+    if (tx.accountId === accountId && tx.dateIso.length >= 7) {
+      monthSet.add(tx.dateIso.slice(0, 7))
+    }
+  }
+  return Array.from(monthSet)
+    .sort((a, b) => a.localeCompare(b))
+    .map((id) => ({ id, label: formatPeriodLabel(id) }))
 }
 
 export function mapBackupCategory(

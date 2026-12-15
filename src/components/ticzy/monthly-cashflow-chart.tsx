@@ -1,5 +1,9 @@
 import * as React from "react"
-import { IconChartArea, IconChartBar } from "@tabler/icons-react"
+import {
+  IconChartArea,
+  IconChartBar,
+  IconChevronDown,
+} from "@tabler/icons-react"
 import {
   Area,
   AreaChart,
@@ -27,9 +31,9 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart"
 import {
+  formatPeriodLabel,
   formatRupiah,
-  PERIODS,
-  TODAY_ISO,
+  getAvailableMonthPeriods,
   type AccountId,
   type PeriodId,
   type TiczyTransaction,
@@ -70,14 +74,15 @@ export function MonthlyCashflowChart({
   selectedPeriod,
 }: MonthlyCashflowChartProps) {
   const [chartMode, setChartMode] = React.useState<"bar" | "area">("bar")
+  const [collapsedOnMobile, setCollapsedOnMobile] = React.useState(false)
 
-  const periodLabel =
-    PERIODS.find((p) => p.id === selectedPeriod)?.label ?? "SEMUA"
+  const periodLabel = formatPeriodLabel(selectedPeriod)
 
   const chartData = React.useMemo(() => {
     if (selectedPeriod === "semua") {
-      const monthPeriods = PERIODS.filter(
-        (p) => p.id !== "semua" && p.id !== "hari-ini"
+      const monthPeriods = getAvailableMonthPeriods(
+        transactions,
+        selectedAccount
       )
       return monthPeriods.map((period) => {
         let pemasukan = 0
@@ -91,24 +96,11 @@ export function MonthlyCashflowChart({
         }
 
         return {
-          label: period.label.replace(" 26", ""),
+          label: period.label,
           pemasukan,
           pengeluaran,
         }
       })
-    }
-
-    if (selectedPeriod === "hari-ini") {
-      let pemasukan = 0
-      let pengeluaran = 0
-      for (const tx of transactions) {
-        if (tx.accountId === selectedAccount && tx.dateIso === TODAY_ISO) {
-          if (tx.type === "income") pemasukan += tx.amount
-          else pengeluaran += tx.amount
-        }
-      }
-      if (pemasukan === 0 && pengeluaran === 0) return []
-      return [{ label: "15 Des", pemasukan, pengeluaran }]
     }
 
     const dayMap = new Map<
@@ -156,45 +148,80 @@ export function MonthlyCashflowChart({
 
   return (
     <Card className="gap-0 overflow-hidden rounded-2xl border border-border/90 bg-card py-0 shadow-xs">
-      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b px-4 py-2.5">
-        <div className="flex flex-col">
+      <CardHeader
+        className={`flex flex-row items-center justify-between gap-2 px-4 py-2.5 ${
+          collapsedOnMobile ? "md:border-b" : "border-b"
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => setCollapsedOnMobile((prev) => !prev)}
+          className="flex min-w-0 flex-1 flex-col text-left md:pointer-events-none"
+        >
           <CardTitle className="text-[11px] font-bold tracking-[0.14em] text-foreground uppercase">
             {selectedPeriod === "semua" ? "ARUS KAS BULANAN" : `ARUS KAS ${periodLabel}`}
           </CardTitle>
           <CardDescription className="text-[11px]">
             {selectedPeriod === "semua"
-              ? "Perbandingan per bulan (2026)"
-              : selectedPeriod === "hari-ini"
-                ? "Hari ini (15 Des 2026)"
-                : `Harian pada periode ${periodLabel}`}
+              ? "Perbandingan per bulan"
+              : `Harian pada periode ${periodLabel}`}
           </CardDescription>
-        </div>
+        </button>
 
-        <div className="flex items-center gap-1 rounded-full border border-border bg-muted/50 p-0.5">
+        <div className="flex items-center gap-1.5">
+          <div
+            className={`items-center gap-1 rounded-full border border-border bg-muted/50 p-0.5 ${
+              collapsedOnMobile ? "hidden md:flex" : "flex"
+            }`}
+          >
+            <Button
+              type="button"
+              size="icon"
+              variant={chartMode === "bar" ? "default" : "ghost"}
+              onClick={() => setChartMode("bar")}
+              aria-label="Tampilan Bar Chart"
+              className="size-6 rounded-full"
+            >
+              <IconChartBar className="size-3.5" />
+            </Button>
+            <Button
+              type="button"
+              size="icon"
+              variant={chartMode === "area" ? "default" : "ghost"}
+              onClick={() => setChartMode("area")}
+              aria-label="Tampilan Area Chart"
+              className="size-6 rounded-full"
+            >
+              <IconChartArea className="size-3.5" />
+            </Button>
+          </div>
+
           <Button
             type="button"
             size="icon"
-            variant={chartMode === "bar" ? "default" : "ghost"}
-            onClick={() => setChartMode("bar")}
-            aria-label="Tampilan Bar Chart"
-            className="size-6 rounded-full"
+            variant="ghost"
+            onClick={() => setCollapsedOnMobile((prev) => !prev)}
+            aria-label={
+              collapsedOnMobile
+                ? "Tampilkan grafik arus kas"
+                : "Sembunyikan grafik arus kas"
+            }
+            className="size-7 rounded-full md:hidden"
           >
-            <IconChartBar className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            size="icon"
-            variant={chartMode === "area" ? "default" : "ghost"}
-            onClick={() => setChartMode("area")}
-            aria-label="Tampilan Area Chart"
-            className="size-6 rounded-full"
-          >
-            <IconChartArea className="size-3.5" />
+            <IconChevronDown
+              className={`size-4 transition-transform duration-200 ${
+                collapsedOnMobile ? "" : "rotate-180"
+              }`}
+            />
           </Button>
         </div>
       </CardHeader>
 
-      <CardContent className="px-3 pt-3 pb-2.5">
+      <CardContent
+        className={`px-3 pt-3 pb-2.5 ${
+          collapsedOnMobile ? "hidden md:block" : "block"
+        }`}
+      >
         {chartData.length === 0 ? (
           <div className="flex h-[165px] items-center justify-center text-xs text-muted-foreground">
             Belum ada data grafik untuk periode ini.

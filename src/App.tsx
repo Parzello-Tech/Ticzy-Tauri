@@ -27,6 +27,19 @@ import {
   TransactionHistory,
   type TypeFilter,
 } from "@/components/ticzy/transaction-history"
+import {
+  dbAddBook,
+  dbDeleteBook,
+  dbInsertTransaction,
+  dbRenameBook,
+  dbReplaceAllTransactions,
+  dbRestoreTransactions,
+  dbSoftDeleteTransactions,
+  dbUpdateCategoryForTitle,
+  dbUpdateTransaction,
+  loadAppData,
+  saveFallback,
+} from "@/lib/db"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
@@ -34,12 +47,13 @@ import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {
   ACCOUNTS,
+  CURRENT_MONTH_ID,
   DEFAULT_BOOK_ID,
   generateBookUuid,
+  getAvailableMonthPeriods,
   INITIAL_TRANSACTIONS,
   parseBackupTransactions,
   serializeBackupTransactions,
-  TODAY_ISO,
   type AccountBook,
   type AccountId,
   type CategoryKey,
@@ -55,10 +69,34 @@ export function App() {
   const [selectedAccount, setSelectedAccount] =
     React.useState<AccountId>(DEFAULT_BOOK_ID)
   const [selectedPeriod, setSelectedPeriod] =
-    React.useState<PeriodId>("des-26")
+    React.useState<PeriodId>(CURRENT_MONTH_ID)
   const [typeFilter, setTypeFilter] = React.useState<TypeFilter>("semua")
   const [transactions, setTransactions] =
     React.useState<TiczyTransaction[]>(INITIAL_TRANSACTIONS)
+  const [dbReady, setDbReady] = React.useState(false)
+
+  React.useEffect(() => {
+    let active = true
+    loadAppData()
+      .then((data) => {
+        if (!active) return
+        setBooks(data.books)
+        setTransactions(data.transactions)
+        setDbReady(true)
+      })
+      .catch((err) => {
+        console.error("Gagal memuat database SQLite:", err)
+        setDbReady(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  React.useEffect(() => {
+    if (!dbReady) return
+    saveFallback(books, transactions)
+  }, [books, transactions, dbReady])
   const [drawerOpen, setDrawerOpen] = React.useState(false)
   const [editingTransaction, setEditingTransaction] =
     React.useState<TiczyTransaction | null>(null)
@@ -67,15 +105,29 @@ export function App() {
   const [booksOpen, setBooksOpen] = React.useState(false)
   const [importExportOpen, setImportExportOpen] = React.useState(false)
 
+  const monthPeriods = React.useMemo(() => {
+    return getAvailableMonthPeriods(transactions, selectedAccount)
+  }, [transactions, selectedAccount])
+
+  React.useEffect(() => {
+    if (selectedPeriod === "semua") return
+    if (monthPeriods.length === 0) return
+    const exists = monthPeriods.some((p) => p.id === selectedPeriod)
+    if (!exists) {
+      const hasCurrent = monthPeriods.some((p) => p.id === CURRENT_MONTH_ID)
+      setSelectedPeriod(
+        hasCurrent
+          ? CURRENT_MONTH_ID
+          : monthPeriods[monthPeriods.length - 1].id
+      )
+    }
+  }, [monthPeriods, selectedPeriod])
+
   const periodTransactions = React.useMemo(() => {
     return transactions.filter((tx) => {
       const matchAccount = tx.accountId === selectedAccount
       const matchPeriod =
-        selectedPeriod === "semua"
-          ? true
-          : selectedPeriod === "hari-ini"
-            ? tx.dateIso === TODAY_ISO
-            : tx.periodId === selectedPeriod
+        selectedPeriod === "semua" ? true : tx.periodId === selectedPeriod
       return matchAccount && matchPeriod
     })
   }, [transactions, selectedAccount, selectedPeriod])
@@ -98,6 +150,9 @@ export function App() {
 
   const handleAddTransaction = (newTx: TiczyTransaction) => {
     setTransactions((prev) => [newTx, ...prev])
+    void dbInsertTransaction(newTx).catch((err) =>
+      console.error("SQLite insert error:", err)
+    )
   }
 
   const handleUpdateTransaction = (updatedTx: TiczyTransaction) => {
@@ -105,14 +160,25 @@ export function App() {
       prev.map((tx) => (tx.id === updatedTx.id ? updatedTx : tx))
     )
     setEditingTransaction(null)
+    void dbUpdateTransaction(updatedTx).catch((err) =>
+      console.error("SQLite update error:", err)
+    )
   }
 
   const handleDeleteTransaction = (targetTx: TiczyTransaction) => {
     setTransactions((prev) => prev.filter((tx) => tx.id !== targetTx.id))
+    void dbSoftDeleteTransactions([targetTx.id]).catch((err) =>
+      console.error("SQLite delete error:", err)
+    )
     toast.success(`Transaksi "${targetTx.title}" dihapus.`, {
       action: {
         label: "Urungkan",
-        onClick: () => setTransactions((prev) => [targetTx, ...prev]),
+        onClick: () => {
+          setTransactions((prev) => [targetTx, ...prev])
+          void dbRestoreTransactions([targetTx.id]).catch((err) =>
+            console.error("SQLite restore error:", err)
+          )
+        },
       },
     })
   }
@@ -121,10 +187,18 @@ export function App() {
     const idSet = new Set(ids)
     const removed = transactions.filter((tx) => idSet.has(tx.id))
     setTransactions((prev) => prev.filter((tx) => !idSet.has(tx.id)))
+    void dbSoftDeleteTransactions(ids).catch((err) =>
+      console.error("SQLite bulk delete error:", err)
+    )
     toast.success(`${removed.length} transaksi berhasil dihapus.`, {
       action: {
         label: "Urungkan",
-        onClick: () => setTransactions((prev) => [...removed, ...prev]),
+        onClick: () => {
+          setTransactions((prev) => [...removed, ...prev])
+          void dbRestoreTransactions(ids).catch((err) =>
+            console.error("SQLite bulk restore error:", err)
+          )
+        },
       },
     })
   }
@@ -148,6 +222,11 @@ export function App() {
         return tx
       })
     )
+    void dbUpdateCategoryForTitle(
+      selectedAccount,
+      targetTitle,
+      newCategory
+    ).catch((err) => console.error("SQLite category update error:", err))
     toast.success(
       `Kategori ${updatedCount} transaksi "${targetTitle}" diubah ke ${categoryLabel}.`
     )
@@ -181,6 +260,7 @@ export function App() {
         bookIds
       )
       setTransactions(imported)
+      await dbReplaceAllTransactions(imported)
       toast.success(`${imported.length} transaksi berhasil diimpor.`)
     } catch {
       toast.error("Gagal membaca file JSON.")
@@ -201,12 +281,19 @@ export function App() {
     const id = generateBookUuid()
     const newBook: AccountBook = { id, label: label.toUpperCase() }
     setBooks((prev) => [...prev, newBook])
+    void dbAddBook(newBook).catch((err) =>
+      console.error("SQLite add book error:", err)
+    )
     toast.success(`Buku "${label}" berhasil ditambahkan.`)
   }
 
   const handleRenameBook = (id: AccountId, label: string) => {
+    const upper = label.toUpperCase()
     setBooks((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, label: label.toUpperCase() } : b))
+      prev.map((b) => (b.id === id ? { ...b, label: upper } : b))
+    )
+    void dbRenameBook(id, upper).catch((err) =>
+      console.error("SQLite rename book error:", err)
     )
     toast.success(`Nama buku diubah menjadi "${label}".`)
   }
@@ -222,6 +309,9 @@ export function App() {
     if (selectedAccount === id) {
       setSelectedAccount(remaining[0].id)
     }
+    void dbDeleteBook(id).catch((err) =>
+      console.error("SQLite delete book error:", err)
+    )
     toast.success(
       `Buku "${target ? target.label : id}" dihapus.`
     )
@@ -273,7 +363,7 @@ export function App() {
           onSelectAccount={setSelectedAccount}
         />
         <SidebarInset>
-          <SiteHeader />
+          <SiteHeader onOpenProfile={() => handleSelectTab("profil")} />
 
           <div className="flex flex-1 flex-col pb-20 md:pb-6">
             <div className="mx-auto w-full max-w-6xl px-4 py-4 lg:px-6">
@@ -336,6 +426,7 @@ export function App() {
                   {/* Right Column: Period Filter + Compact Transaction History */}
                   <div className="flex flex-col gap-4 lg:col-span-7">
                     <PeriodFilter
+                      monthPeriods={monthPeriods}
                       selectedPeriod={selectedPeriod}
                       onSelectPeriod={setSelectedPeriod}
                     />
@@ -356,6 +447,7 @@ export function App() {
               ) : activeTab === "kategori" ? (
                 <CategoryView
                   transactions={periodTransactions}
+                  monthPeriods={monthPeriods}
                   selectedAccount={selectedAccount}
                   selectedPeriod={selectedPeriod}
                   onSelectPeriod={setSelectedPeriod}
@@ -367,6 +459,7 @@ export function App() {
                 <FinancialRecapView
                   allTransactions={transactions}
                   periodTransactions={periodTransactions}
+                  monthPeriods={monthPeriods}
                   selectedAccount={selectedAccount}
                   selectedPeriod={selectedPeriod}
                   onSelectPeriod={setSelectedPeriod}
@@ -444,16 +537,22 @@ export function App() {
         </SidebarInset>
       </SidebarProvider>
 
-      {/* Floating Action Button (+) on mobile only */}
-      <Button
-        type="button"
-        size="icon"
-        onClick={openAddDrawer}
-        aria-label="Tambah Transaksi"
-        className="fixed right-5 bottom-20 z-40 size-13 rounded-full border-2 border-foreground/15 bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 md:hidden"
-      >
-        <IconPlus className="size-5" />
-      </Button>
+      {/* Floating Action Button (+) on mobile main tabs only */}
+      {!detailTitle &&
+        !settingsOpen &&
+        !booksOpen &&
+        !importExportOpen &&
+        activeTab !== "profil" && (
+          <Button
+            type="button"
+            size="icon"
+            onClick={openAddDrawer}
+            aria-label="Tambah Transaksi"
+            className="fixed right-5 bottom-20 z-40 size-13 rounded-full border-2 border-foreground/15 bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 md:hidden"
+          >
+            <IconPlus className="size-5" />
+          </Button>
+        )}
 
       <MobileBottomNav activeTab={activeTab} onSelectTab={handleSelectTab} />
 

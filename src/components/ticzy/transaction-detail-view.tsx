@@ -38,6 +38,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
+  formatPeriodLabel,
   formatRupiah,
   type CategoryKey,
   type TiczyTransaction,
@@ -170,10 +171,10 @@ export function TransactionDetailView({
     const map = new Map<string, { month: string; jumlah: number }>()
 
     for (const tx of matchingTransactions) {
-      const { monthKey, monthLabel } = getMonthGroupKeyAndLabel(tx.dateIso)
-      const shortMonth = monthLabel.split(" ")[0].slice(0, 3)
+      const { monthKey } = getMonthGroupKeyAndLabel(tx.dateIso)
+      const label = formatPeriodLabel(monthKey)
       const existing = map.get(monthKey) ?? {
-        month: shortMonth,
+        month: label,
         jumlah: 0,
       }
       existing.jumlah += 1
@@ -187,22 +188,22 @@ export function TransactionDetailView({
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-      {/* Top Teal Header Bar */}
+      {/* Top Header Bar */}
       <div className="flex items-center justify-between rounded-2xl bg-primary px-3 py-2.5 text-primary-foreground shadow-sm">
         <Button
           type="button"
           size="icon"
-          variant="secondary"
+          variant="ghost"
           onClick={onBack}
           aria-label="Kembali ke beranda"
-          className="size-8 rounded-full bg-white text-primary shadow-xs hover:bg-white/90 hover:text-primary"
+          className="size-8 rounded-full bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/25 hover:text-primary-foreground"
         >
           <IconArrowLeft className="size-4" />
         </Button>
 
         <div className="flex flex-col items-center text-center">
           <h2 className="text-sm font-bold leading-tight">{title}</h2>
-          <span className="text-[10px] font-semibold tracking-[0.14em] text-primary-foreground/80 uppercase">
+          <span className="text-[10px] font-semibold tracking-[0.14em] opacity-80 uppercase">
             {matchingTransactions.length} TRANSAKSI
           </span>
         </div>
@@ -213,9 +214,9 @@ export function TransactionDetailView({
               <Button
                 type="button"
                 size="icon"
-                variant="secondary"
+                variant="ghost"
                 aria-label="Ubah kategori semua transaksi"
-                className="size-8 rounded-full bg-white text-primary shadow-xs hover:bg-white/90 hover:text-primary"
+                className="size-8 rounded-full bg-primary-foreground/15 text-primary-foreground hover:bg-primary-foreground/25 hover:text-primary-foreground"
               />
             }
           >
@@ -254,6 +255,76 @@ export function TransactionDetailView({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      {/* Statistics Chart Card (at top before transaction list) */}
+      {monthlyChartData.length > 0 && (
+        <Card className="gap-0 overflow-hidden rounded-2xl border border-border/70 bg-card py-0 shadow-none">
+          <CardHeader className="flex flex-row items-center justify-between border-b px-4 py-2.5">
+            <div className="flex flex-col">
+              <CardTitle className="text-[11px] font-bold tracking-[0.12em] text-foreground uppercase">
+                FREKUENSI {title.toUpperCase()}
+              </CardTitle>
+              <CardDescription className="text-[11px]">
+                Jumlah transaksi per bulan
+              </CardDescription>
+            </div>
+            <span className="text-[11px] font-medium text-muted-foreground">
+              Total {matchingTransactions.length}x
+            </span>
+          </CardHeader>
+          <CardContent className="px-3 pt-3 pb-2.5">
+            <ChartContainer
+              config={detailChartConfig}
+              className="h-[140px] w-full"
+            >
+              <LineChart
+                accessibilityLayer
+                data={monthlyChartData}
+                margin={{ top: 8, right: 8, left: -24, bottom: 0 }}
+              >
+                <CartesianGrid vertical={false} strokeDasharray="3 3" />
+                <XAxis
+                  dataKey="month"
+                  tickLine={false}
+                  tickMargin={8}
+                  axisLine={false}
+                  fontSize={11}
+                />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  allowDecimals={false}
+                  fontSize={10}
+                />
+                <ChartTooltip
+                  cursor={false}
+                  content={
+                    <ChartTooltipContent
+                      indicator="dot"
+                      formatter={(value) => (
+                        <div className="flex flex-1 items-center justify-between gap-4">
+                          <span className="text-muted-foreground">Jumlah</span>
+                          <span className="font-mono font-semibold tabular-nums text-foreground">
+                            {value}x transaksi
+                          </span>
+                        </div>
+                      )}
+                    />
+                  }
+                />
+                <Line
+                  dataKey="jumlah"
+                  type="monotone"
+                  stroke="var(--color-jumlah)"
+                  strokeWidth={2.5}
+                  dot={{ fill: "var(--color-jumlah)", r: 3.5 }}
+                  activeDot={{ r: 5 }}
+                />
+              </LineChart>
+            </ChartContainer>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Monthly Grouped List */}
       {groupedByMonth.length === 0 ? (
@@ -345,94 +416,24 @@ export function TransactionDetailView({
         </div>
       )}
 
-      {/* Statistics Chart Card */}
-      {monthlyChartData.length > 0 && (
-        <Card className="gap-0 overflow-hidden rounded-2xl border border-border/70 bg-card py-0 shadow-none">
-          <CardHeader className="flex flex-row items-center justify-between border-b px-4 py-2.5">
-            <div className="flex flex-col">
-              <CardTitle className="text-[11px] font-bold tracking-[0.12em] text-foreground uppercase">
-                FREKUENSI {title.toUpperCase()}
-              </CardTitle>
-              <CardDescription className="text-[11px]">
-                Jumlah transaksi per bulan
-              </CardDescription>
-            </div>
-            <span className="text-[11px] font-medium text-muted-foreground">
-              Total {matchingTransactions.length}x
-            </span>
-          </CardHeader>
-          <CardContent className="px-3 pt-3 pb-2.5">
-            <ChartContainer
-              config={detailChartConfig}
-              className="h-[140px] w-full"
-            >
-              <LineChart
-                accessibilityLayer
-                data={monthlyChartData}
-                margin={{ top: 8, right: 8, left: -24, bottom: 0 }}
-              >
-                <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                <XAxis
-                  dataKey="month"
-                  tickLine={false}
-                  tickMargin={8}
-                  axisLine={false}
-                  fontSize={11}
-                />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  allowDecimals={false}
-                  fontSize={10}
-                />
-                <ChartTooltip
-                  cursor={false}
-                  content={
-                    <ChartTooltipContent
-                      indicator="dot"
-                      formatter={(value) => (
-                        <div className="flex flex-1 items-center justify-between gap-4">
-                          <span className="text-muted-foreground">Jumlah</span>
-                          <span className="font-mono font-semibold tabular-nums text-foreground">
-                            {value}x transaksi
-                          </span>
-                        </div>
-                      )}
-                    />
-                  }
-                />
-                <Line
-                  dataKey="jumlah"
-                  type="monotone"
-                  stroke="var(--color-jumlah)"
-                  strokeWidth={2.5}
-                  dot={{ fill: "var(--color-jumlah)", r: 3.5 }}
-                  activeDot={{ r: 5 }}
-                />
-              </LineChart>
-            </ChartContainer>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Bottom Summary Bar */}
-      <div className="sticky bottom-16 z-20 grid grid-cols-2 divide-x divide-primary-foreground/20 rounded-2xl border border-foreground/15 bg-primary text-primary-foreground shadow-md md:bottom-4">
-        <div className="flex flex-col gap-0.5 px-4 py-2.5 text-emerald-300">
-          <div className="flex items-center gap-1 text-[10px] font-semibold tracking-wider uppercase">
+      {/* Minimalist Bottom Summary Bar */}
+      <div className="sticky bottom-20 z-20 grid grid-cols-2 divide-x divide-border/70 rounded-2xl border border-border/80 bg-card/95 shadow-sm backdrop-blur-md md:bottom-4">
+        <div className="flex flex-col gap-0.5 px-4 py-2.5">
+          <div className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-emerald-600 uppercase dark:text-emerald-400">
             <IconArrowDown className="size-3" />
             <span>PEMASUKAN</span>
           </div>
-          <span className="text-base font-bold tabular-nums">
+          <span className="text-sm font-bold tabular-nums text-foreground sm:text-base">
             {formatRupiah(totalIncome)}
           </span>
         </div>
 
-        <div className="flex flex-col gap-0.5 px-4 py-2.5 text-rose-300">
-          <div className="flex items-center gap-1 text-[10px] font-semibold tracking-wider uppercase">
+        <div className="flex flex-col gap-0.5 px-4 py-2.5">
+          <div className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-rose-600 uppercase dark:text-rose-400">
             <IconArrowUp className="size-3" />
             <span>PENGELUARAN</span>
           </div>
-          <span className="text-base font-bold tabular-nums">
+          <span className="text-sm font-bold tabular-nums text-foreground sm:text-base">
             {formatRupiah(totalExpense)}
           </span>
         </div>

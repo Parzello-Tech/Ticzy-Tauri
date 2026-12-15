@@ -32,6 +32,7 @@ const CATEGORY_LABELS: Record<CategoryKey, string> = {
 
 interface CategoryViewProps {
   transactions: TiczyTransaction[]
+  monthPeriods: { id: string; label: string }[]
   selectedAccount: AccountId
   selectedPeriod: PeriodId
   onSelectPeriod: (period: PeriodId) => void
@@ -42,6 +43,7 @@ interface CategoryViewProps {
 
 export function CategoryView({
   transactions,
+  monthPeriods,
   selectedAccount,
   selectedPeriod,
   onSelectPeriod,
@@ -135,6 +137,7 @@ export function CategoryView({
 
       {/* Period Filter */}
       <PeriodFilter
+        monthPeriods={monthPeriods}
         selectedPeriod={selectedPeriod}
         onSelectPeriod={onSelectPeriod}
       />

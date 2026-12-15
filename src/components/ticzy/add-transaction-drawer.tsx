@@ -22,12 +22,13 @@ import {
 } from "@/components/ui/drawer"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import type {
-  AccountId,
-  CategoryKey,
-  PeriodId,
-  TiczyTransaction,
-  TransactionType,
+import {
+  generateBookUuid,
+  type AccountId,
+  type CategoryKey,
+  type PeriodId,
+  type TiczyTransaction,
+  type TransactionType,
 } from "@/data/ticzy-data"
 
 interface AddTransactionDrawerProps {
@@ -238,7 +239,7 @@ export function AddTransactionDrawer({
       toast.success(`Transaksi "${updatedTx.title}" berhasil diperbarui.`)
     } else {
       const newTx: TiczyTransaction = {
-        id: `tx-${Date.now()}`,
+        id: generateBookUuid(),
         title: title.trim(),
         amount: parsedAmount,
         type,
