@@ -274,24 +274,24 @@ export function AddTransactionDrawer({
             <div className="grid grid-cols-2 gap-3">
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 onClick={() => handleTypeChange("expense")}
-                className={`h-10 rounded-full text-xs font-bold tracking-wider uppercase ${
+                className={`h-10 rounded-full border text-xs font-bold tracking-wider uppercase ${
                   type === "expense"
-                    ? "border-foreground/30 bg-rose-200 text-rose-950 hover:bg-rose-200/90 hover:text-rose-950"
-                    : "border-foreground/25 bg-background text-foreground"
+                    ? "border-rose-300 bg-rose-200 text-rose-950 hover:bg-rose-200/90 hover:text-rose-950 dark:border-rose-400/50 dark:bg-rose-500/25 dark:text-rose-100 dark:hover:bg-rose-500/35 dark:hover:text-rose-100"
+                    : "border-border bg-transparent text-foreground hover:bg-muted"
                 }`}
               >
                 PENGELUARAN
               </Button>
               <Button
                 type="button"
-                variant="outline"
+                variant="ghost"
                 onClick={() => handleTypeChange("income")}
-                className={`h-10 rounded-full text-xs font-bold tracking-wider uppercase ${
+                className={`h-10 rounded-full border text-xs font-bold tracking-wider uppercase ${
                   type === "income"
-                    ? "border-foreground/30 bg-emerald-200 text-emerald-950 hover:bg-emerald-200/90 hover:text-emerald-950"
-                    : "border-foreground/25 bg-background text-foreground"
+                    ? "border-emerald-300 bg-emerald-200 text-emerald-950 hover:bg-emerald-200/90 hover:text-emerald-950 dark:border-emerald-400/50 dark:bg-emerald-500/25 dark:text-emerald-100 dark:hover:bg-emerald-500/35 dark:hover:text-emerald-100"
+                    : "border-border bg-transparent text-foreground hover:bg-muted"
                 }`}
               >
                 PEMASUKAN

@@ -229,6 +229,7 @@ export function App() {
                       transactions={filteredTransactions}
                       typeFilter={typeFilter}
                       onTypeFilterChange={setTypeFilter}
+                      enablePagination={selectedPeriod === "semua"}
                       onAddTransaction={openAddDrawer}
                       onSelectTitle={setDetailTitle}
                       onEdit={openEditDrawer}

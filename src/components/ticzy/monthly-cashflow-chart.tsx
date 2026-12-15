@@ -38,11 +38,11 @@ import {
 const chartConfig = {
   pemasukan: {
     label: "Pemasukan",
-    color: "var(--chart-2)",
+    color: "#C0F0CA",
   },
   pengeluaran: {
     label: "Pengeluaran",
-    color: "oklch(0.645 0.246 16.439)",
+    color: "#FEC2C2",
   },
 } satisfies ChartConfig
 

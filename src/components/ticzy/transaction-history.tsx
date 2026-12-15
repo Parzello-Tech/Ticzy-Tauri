@@ -1,5 +1,13 @@
 import * as React from "react"
-import { IconCheckbox, IconPlus, IconSearch, IconTrash, IconX } from "@tabler/icons-react"
+import {
+  IconCheckbox,
+  IconChevronLeft,
+  IconChevronRight,
+  IconPlus,
+  IconSearch,
+  IconTrash,
+  IconX,
+} from "@tabler/icons-react"
 
 import { TransactionItemRow } from "@/components/ticzy/transaction-item-row"
 import { Badge } from "@/components/ui/badge"
@@ -21,6 +29,7 @@ interface TransactionHistoryProps {
   transactions: TiczyTransaction[]
   typeFilter: TypeFilter
   onTypeFilterChange: (value: TypeFilter) => void
+  enablePagination?: boolean
   onAddTransaction?: () => void
   onSelectTitle?: (title: string) => void
   onEdit: (tx: TiczyTransaction) => void
@@ -32,6 +41,7 @@ export function TransactionHistory({
   transactions,
   typeFilter,
   onTypeFilterChange,
+  enablePagination = false,
   onAddTransaction,
   onSelectTitle,
   onEdit,
@@ -41,6 +51,8 @@ export function TransactionHistory({
   const [selectionMode, setSelectionMode] = React.useState(false)
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set())
   const [searchQuery, setSearchQuery] = React.useState("")
+  const [currentPage, setCurrentPage] = React.useState(1)
+  const [pageSize, setPageSize] = React.useState(20)
 
   const searchedTransactions = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -52,6 +64,23 @@ export function TransactionHistory({
         tx.category.toLowerCase().includes(q)
     )
   }, [transactions, searchQuery])
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(searchedTransactions.length / pageSize)
+  )
+
+  React.useEffect(() => {
+    setCurrentPage(1)
+  }, [searchQuery, typeFilter, pageSize, transactions.length])
+
+  const safePage = Math.min(currentPage, totalPages)
+
+  const paginatedTransactions = React.useMemo(() => {
+    if (!enablePagination) return searchedTransactions
+    const start = (safePage - 1) * pageSize
+    return searchedTransactions.slice(start, start + pageSize)
+  }, [searchedTransactions, safePage, pageSize, enablePagination])
 
   React.useEffect(() => {
     setSelectedIds((prev) => {
@@ -67,7 +96,7 @@ export function TransactionHistory({
       { groupLabel: string; netTotal: number; items: TiczyTransaction[] }
     >()
 
-    for (const tx of searchedTransactions) {
+    for (const tx of paginatedTransactions) {
       const existing = map.get(tx.dateIso)
       const signedAmount = tx.type === "income" ? tx.amount : -tx.amount
       if (existing) {
@@ -85,7 +114,7 @@ export function TransactionHistory({
     return Array.from(map.entries())
       .sort(([a], [b]) => b.localeCompare(a))
       .map(([, group]) => group)
-  }, [searchedTransactions])
+  }, [paginatedTransactions])
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) => {
@@ -180,16 +209,16 @@ export function TransactionHistory({
       </div>
 
       {/* Sticky Search Bar & Bulk Action Bar */}
-      <div className="sticky top-2 z-30 flex flex-col gap-2">
-        <div className="relative rounded-lg bg-background/95 shadow-xs backdrop-blur-md">
-          <IconSearch className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+      <div className="sticky top-16 z-30 flex flex-col gap-2 md:top-2">
+        <div className="relative rounded-full bg-background/95 shadow-xs backdrop-blur-md">
+          <IconSearch className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari transaksi..."
             aria-label="Cari transaksi"
-            className="h-8 rounded-lg border-border/70 bg-muted/40 pr-8 pl-8 text-xs shadow-none placeholder:text-muted-foreground/80 focus-visible:bg-background"
+            className="h-10 rounded-full border-border/70 bg-muted/40 pr-10 pl-10 text-sm shadow-none placeholder:text-muted-foreground/80 focus-visible:bg-background"
           />
           {searchQuery && (
             <Button
@@ -198,9 +227,9 @@ export function TransactionHistory({
               variant="ghost"
               onClick={() => setSearchQuery("")}
               aria-label="Hapus pencarian"
-              className="absolute top-1/2 right-1 size-6 -translate-y-1/2 rounded-full text-muted-foreground hover:text-foreground"
+              className="absolute top-1/2 right-1.5 size-7 -translate-y-1/2 rounded-full text-muted-foreground hover:text-foreground"
             >
-              <IconX className="size-3.5" />
+              <IconX className="size-4" />
             </Button>
           )}
         </div>
@@ -321,6 +350,62 @@ export function TransactionHistory({
               </div>
             )
           })}
+
+          {/* Pagination Bar (only when displaying all data) */}
+          {enablePagination && searchedTransactions.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-card px-3 py-2 text-xs">
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <span className="tabular-nums">
+                  {(safePage - 1) * pageSize + 1}–
+                  {Math.min(safePage * pageSize, searchedTransactions.length)} dari{" "}
+                  {searchedTransactions.length}
+                </span>
+                <Select
+                  value={String(pageSize)}
+                  onValueChange={(val) => setPageSize(Number(val))}
+                >
+                  <SelectTrigger className="h-6 w-16 rounded-md border-border/70 px-2 text-[11px] font-medium">
+                    <SelectValue>{pageSize}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent align="start">
+                    <SelectItem value="20">20</SelectItem>
+                    <SelectItem value="50">50</SelectItem>
+                    <SelectItem value="100">100</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  aria-label="Halaman sebelumnya"
+                  className="size-7 rounded-lg"
+                >
+                  <IconChevronLeft className="size-3.5" />
+                </Button>
+                <span className="min-w-12 text-center text-[11px] font-semibold tabular-nums">
+                  {safePage} / {totalPages}
+                </span>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  disabled={safePage >= totalPages}
+                  onClick={() =>
+                    setCurrentPage((p) => Math.min(totalPages, p + 1))
+                  }
+                  aria-label="Halaman berikutnya"
+                  className="size-7 rounded-lg"
+                >
+                  <IconChevronRight className="size-3.5" />
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
     </section>

@@ -4,6 +4,8 @@ import {
   IconArrowLeft,
   IconArrowUp,
   IconCheck,
+  IconChevronLeft,
+  IconChevronRight,
   IconLayoutGrid,
 } from "@tabler/icons-react"
 import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts"
@@ -101,6 +103,9 @@ export function TransactionDetailView({
   onDelete,
   onChangeCategoryAll,
 }: TransactionDetailViewProps) {
+  const [currentPage, setCurrentPage] = React.useState(1)
+  const DETAIL_PAGE_SIZE = 20
+
   const matchingTransactions = React.useMemo(() => {
     const normalized = title.trim().toLowerCase()
     return transactions
@@ -108,13 +113,28 @@ export function TransactionDetailView({
       .sort((a, b) => b.dateIso.localeCompare(a.dateIso))
   }, [transactions, title])
 
+  const totalPages = Math.max(
+    1,
+    Math.ceil(matchingTransactions.length / DETAIL_PAGE_SIZE)
+  )
+  const safePage = Math.min(currentPage, totalPages)
+
+  React.useEffect(() => {
+    setCurrentPage(1)
+  }, [title])
+
+  const paginatedMatching = React.useMemo(() => {
+    const start = (safePage - 1) * DETAIL_PAGE_SIZE
+    return matchingTransactions.slice(start, start + DETAIL_PAGE_SIZE)
+  }, [matchingTransactions, safePage])
+
   const groupedByMonth = React.useMemo(() => {
     const map = new Map<
       string,
       { monthLabel: string; netTotal: number; items: TiczyTransaction[] }
     >()
 
-    for (const tx of matchingTransactions) {
+    for (const tx of paginatedMatching) {
       const { monthKey, monthLabel } = getMonthGroupKeyAndLabel(tx.dateIso)
       const signed = tx.type === "income" ? tx.amount : -tx.amount
       const existing = map.get(monthKey)
@@ -133,7 +153,7 @@ export function TransactionDetailView({
     return Array.from(map.entries())
       .sort(([a], [b]) => b.localeCompare(a))
       .map(([, group]) => group)
-  }, [matchingTransactions])
+  }, [paginatedMatching])
 
   const { totalIncome, totalExpense } = React.useMemo(() => {
     return matchingTransactions.reduce(
@@ -280,6 +300,48 @@ export function TransactionDetailView({
               </div>
             )
           })}
+
+          {totalPages > 1 && (
+            <div className="flex items-center justify-between rounded-xl border border-border/70 bg-card px-3 py-2 text-xs">
+              <span className="text-muted-foreground tabular-nums">
+                {(safePage - 1) * DETAIL_PAGE_SIZE + 1}–
+                {Math.min(
+                  safePage * DETAIL_PAGE_SIZE,
+                  matchingTransactions.length
+                )}{" "}
+                dari {matchingTransactions.length}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  aria-label="Halaman sebelumnya"
+                  className="size-7 rounded-lg"
+                >
+                  <IconChevronLeft className="size-3.5" />
+                </Button>
+                <span className="min-w-12 text-center text-[11px] font-semibold tabular-nums">
+                  {safePage} / {totalPages}
+                </span>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="outline"
+                  disabled={safePage >= totalPages}
+                  onClick={() =>
+                    setCurrentPage((p) => Math.min(totalPages, p + 1))
+                  }
+                  aria-label="Halaman berikutnya"
+                  className="size-7 rounded-lg"
+                >
+                  <IconChevronRight className="size-3.5" />
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 
