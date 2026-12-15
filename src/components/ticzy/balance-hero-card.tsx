@@ -46,7 +46,7 @@ export function BalanceHeroCard({
     ACCOUNTS.find((a) => a.id === selectedAccount)?.label ?? "PRIBADI"
 
   return (
-    <Card className="gap-0 rounded-2xl border border-foreground/15 bg-primary py-0 text-primary-foreground shadow-sm">
+    <Card className="gap-0 rounded-2xl border-0 bg-primary py-0 text-primary-foreground shadow-sm">
       <CardContent className="flex flex-col gap-3.5 p-4">
         {/* Top Row: Account Selector & Eye Toggle */}
         <div className="flex items-center justify-between">
@@ -54,9 +54,9 @@ export function BalanceHeroCard({
             <DropdownMenuTrigger
               render={
                 <Button
-                  variant="outline"
+                  variant="ghost"
                   size="sm"
-                  className="h-7 rounded-full border-primary-foreground/25 bg-primary-foreground/10 px-2.5 text-[11px] font-semibold tracking-wider text-primary-foreground hover:bg-primary-foreground/20 hover:text-primary-foreground"
+                  className="h-7 rounded-full bg-primary-foreground/12 px-2.5 text-[11px] font-semibold tracking-wider text-primary-foreground hover:bg-primary-foreground/20 hover:text-primary-foreground"
                 />
               }
             >
@@ -79,10 +79,10 @@ export function BalanceHeroCard({
           <Button
             type="button"
             size="icon"
-            variant="secondary"
+            variant="ghost"
             onClick={() => setHideBalance((prev) => !prev)}
             aria-label={hideBalance ? "Tampilkan saldo" : "Sembunyikan saldo"}
-            className="size-7 rounded-full border border-foreground/15 bg-background text-foreground hover:bg-background/90"
+            className="size-7 rounded-full bg-primary-foreground/12 text-primary-foreground hover:bg-primary-foreground/20 hover:text-primary-foreground"
           >
             {hideBalance ? (
               <IconEyeOff className="size-3.5" />
@@ -94,7 +94,7 @@ export function BalanceHeroCard({
 
         {/* Balance Display */}
         <div className="flex flex-col gap-0.5">
-          <span className="text-[11px] font-medium tracking-[0.14em] text-primary-foreground/80 uppercase">
+          <span className="text-[11px] font-medium tracking-[0.12em] text-primary-foreground/75 uppercase">
             TOTAL SALDO
           </span>
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -103,11 +103,11 @@ export function BalanceHeroCard({
             </span>
 
             <Badge
-              variant="outline"
+              variant="secondary"
               className={
                 isDeficit
-                  ? "gap-1 rounded-full border-foreground/20 bg-rose-200 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-rose-950 uppercase"
-                  : "gap-1 rounded-full border-foreground/20 bg-emerald-200 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-emerald-950 uppercase"
+                  ? "gap-1 rounded-full border-0 bg-rose-200/95 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-rose-950 uppercase"
+                  : "gap-1 rounded-full border-0 bg-emerald-200/95 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-emerald-950 uppercase"
               }
             >
               {isDeficit ? (
@@ -122,8 +122,8 @@ export function BalanceHeroCard({
 
         {/* Income & Expense Sub-cards */}
         <div className="grid grid-cols-2 gap-2.5">
-          <div className="flex flex-col gap-0.5 rounded-xl border border-foreground/15 bg-emerald-200/95 px-3 py-2 text-emerald-950 dark:bg-emerald-950/70 dark:text-emerald-100">
-            <div className="flex items-center gap-1 text-[10px] font-semibold tracking-wider uppercase opacity-80">
+          <div className="flex flex-col gap-0.5 rounded-xl bg-primary-foreground/10 px-3 py-2 text-primary-foreground">
+            <div className="flex items-center gap-1 text-[10px] font-medium tracking-wider text-emerald-200 uppercase">
               <IconArrowDown className="size-3" />
               <span>PEMASUKAN</span>
             </div>
@@ -132,8 +132,8 @@ export function BalanceHeroCard({
             </span>
           </div>
 
-          <div className="flex flex-col gap-0.5 rounded-xl border border-foreground/15 bg-rose-200/95 px-3 py-2 text-rose-950 dark:bg-rose-950/70 dark:text-rose-100">
-            <div className="flex items-center gap-1 text-[10px] font-semibold tracking-wider uppercase opacity-80">
+          <div className="flex flex-col gap-0.5 rounded-xl bg-primary-foreground/10 px-3 py-2 text-primary-foreground">
+            <div className="flex items-center gap-1 text-[10px] font-medium tracking-wider text-rose-200 uppercase">
               <IconArrowUp className="size-3" />
               <span>PENGELUARAN</span>
             </div>

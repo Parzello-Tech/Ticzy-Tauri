@@ -11,6 +11,7 @@ import { BalanceHeroCard } from "@/components/ticzy/balance-hero-card"
 import { MobileBottomNav } from "@/components/ticzy/mobile-bottom-nav"
 import { MonthlyCashflowChart } from "@/components/ticzy/monthly-cashflow-chart"
 import { PeriodFilter } from "@/components/ticzy/period-filter"
+import { TransactionDetailView } from "@/components/ticzy/transaction-detail-view"
 import {
   TransactionHistory,
   type TypeFilter,
@@ -25,7 +26,9 @@ import {
   ACCOUNTS,
   formatRupiah,
   INITIAL_TRANSACTIONS,
+  TODAY_ISO,
   type AccountId,
+  type CategoryKey,
   type PeriodId,
   type TiczyTransaction,
 } from "@/data/ticzy-data"
@@ -42,12 +45,17 @@ export function App() {
   const [drawerOpen, setDrawerOpen] = React.useState(false)
   const [editingTransaction, setEditingTransaction] =
     React.useState<TiczyTransaction | null>(null)
+  const [detailTitle, setDetailTitle] = React.useState<string | null>(null)
 
   const periodTransactions = React.useMemo(() => {
     return transactions.filter((tx) => {
       const matchAccount = tx.accountId === selectedAccount
       const matchPeriod =
-        selectedPeriod === "semua" || tx.periodId === selectedPeriod
+        selectedPeriod === "semua"
+          ? true
+          : selectedPeriod === "hari-ini"
+            ? tx.dateIso === TODAY_ISO
+            : tx.periodId === selectedPeriod
       return matchAccount && matchPeriod
     })
   }, [transactions, selectedAccount, selectedPeriod])
@@ -111,6 +119,30 @@ export function App() {
     })
   }
 
+  const handleChangeCategoryAll = (
+    targetTitle: string,
+    newCategory: CategoryKey,
+    categoryLabel: string
+  ) => {
+    const normalized = targetTitle.trim().toLowerCase()
+    let updatedCount = 0
+    setTransactions((prev) =>
+      prev.map((tx) => {
+        if (
+          tx.accountId === selectedAccount &&
+          tx.title.trim().toLowerCase() === normalized
+        ) {
+          updatedCount += 1
+          return { ...tx, category: newCategory }
+        }
+        return tx
+      })
+    )
+    toast.success(
+      `Kategori ${updatedCount} transaksi "${targetTitle}" diubah ke ${categoryLabel}.`
+    )
+  }
+
   const openAddDrawer = () => {
     setEditingTransaction(null)
     setDrawerOpen(true)
@@ -119,6 +151,11 @@ export function App() {
   const openEditDrawer = (tx: TiczyTransaction) => {
     setEditingTransaction(tx)
     setDrawerOpen(true)
+  }
+
+  const handleSelectTab = (tab: TiczyTab) => {
+    setActiveTab(tab)
+    setDetailTitle(null)
   }
 
   return (
@@ -134,7 +171,7 @@ export function App() {
         <AppSidebar
           variant="inset"
           activeTab={activeTab}
-          onSelectTab={setActiveTab}
+          onSelectTab={handleSelectTab}
           onAddTransaction={openAddDrawer}
         />
         <SidebarInset>
@@ -142,7 +179,18 @@ export function App() {
 
           <div className="flex flex-1 flex-col pb-20 md:pb-6">
             <div className="mx-auto w-full max-w-6xl px-4 py-4 lg:px-6">
-              {activeTab === "beranda" && (
+              {activeTab === "beranda" && detailTitle ? (
+                <TransactionDetailView
+                  title={detailTitle}
+                  transactions={transactions.filter(
+                    (tx) => tx.accountId === selectedAccount
+                  )}
+                  onBack={() => setDetailTitle(null)}
+                  onEdit={openEditDrawer}
+                  onDelete={handleDeleteTransaction}
+                  onChangeCategoryAll={handleChangeCategoryAll}
+                />
+              ) : activeTab === "beranda" && (
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
                   {/* Left Column: Balance + Cashflow Chart (sticky on desktop) */}
                   <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:col-span-5">
@@ -171,6 +219,7 @@ export function App() {
                       transactions={filteredTransactions}
                       typeFilter={typeFilter}
                       onTypeFilterChange={setTypeFilter}
+                      onSelectTitle={setDetailTitle}
                       onEdit={openEditDrawer}
                       onDelete={handleDeleteTransaction}
                       onDeleteMany={handleDeleteMany}
@@ -283,7 +332,7 @@ export function App() {
         <IconPlus className="size-5" />
       </Button>
 
-      <MobileBottomNav activeTab={activeTab} onSelectTab={setActiveTab} />
+      <MobileBottomNav activeTab={activeTab} onSelectTab={handleSelectTab} />
 
       <AddTransactionDrawer
         open={drawerOpen}

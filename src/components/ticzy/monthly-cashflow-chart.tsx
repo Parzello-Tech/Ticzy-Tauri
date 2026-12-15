@@ -29,6 +29,7 @@ import {
 import {
   formatRupiah,
   PERIODS,
+  TODAY_ISO,
   type AccountId,
   type PeriodId,
   type TiczyTransaction,
@@ -75,7 +76,9 @@ export function MonthlyCashflowChart({
 
   const chartData = React.useMemo(() => {
     if (selectedPeriod === "semua") {
-      const monthPeriods = PERIODS.filter((p) => p.id !== "semua")
+      const monthPeriods = PERIODS.filter(
+        (p) => p.id !== "semua" && p.id !== "hari-ini"
+      )
       return monthPeriods.map((period) => {
         let pemasukan = 0
         let pengeluaran = 0
@@ -93,6 +96,19 @@ export function MonthlyCashflowChart({
           pengeluaran,
         }
       })
+    }
+
+    if (selectedPeriod === "hari-ini") {
+      let pemasukan = 0
+      let pengeluaran = 0
+      for (const tx of transactions) {
+        if (tx.accountId === selectedAccount && tx.dateIso === TODAY_ISO) {
+          if (tx.type === "income") pemasukan += tx.amount
+          else pengeluaran += tx.amount
+        }
+      }
+      if (pemasukan === 0 && pengeluaran === 0) return []
+      return [{ label: "15 Des", pemasukan, pengeluaran }]
     }
 
     const dayMap = new Map<
@@ -148,7 +164,9 @@ export function MonthlyCashflowChart({
           <CardDescription className="text-[11px]">
             {selectedPeriod === "semua"
               ? "Perbandingan per bulan (2026)"
-              : `Harian pada periode ${periodLabel}`}
+              : selectedPeriod === "hari-ini"
+                ? "Hari ini (15 Des 2026)"
+                : `Harian pada periode ${periodLabel}`}
           </CardDescription>
         </div>
 

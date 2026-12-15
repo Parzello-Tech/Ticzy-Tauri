@@ -1,6 +1,14 @@
 export type AccountId = "pribadi" | "bisnis" | "tabungan"
-export type PeriodId = "sep-26" | "okt-26" | "nov-26" | "des-26" | "semua"
+export type PeriodId =
+  | "hari-ini"
+  | "sep-26"
+  | "okt-26"
+  | "nov-26"
+  | "des-26"
+  | "semua"
 export type TransactionType = "income" | "expense"
+
+export const TODAY_ISO = "2026-12-15"
 export type CategoryKey =
   | "gym"
   | "coffee"
@@ -32,6 +40,7 @@ export const ACCOUNTS: { id: AccountId; label: string }[] = [
 ]
 
 export const PERIODS: { id: PeriodId; label: string }[] = [
+  { id: "hari-ini", label: "HARI INI" },
   { id: "sep-26", label: "SEP 26" },
   { id: "okt-26", label: "OKT 26" },
   { id: "nov-26", label: "NOV 26" },
@@ -277,6 +286,32 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     accountId: "pribadi",
     synced: true,
   },
+  {
+    id: "tx-nov-3",
+    title: "Gym",
+    amount: 11000,
+    type: "expense",
+    category: "gym",
+    dateIso: "2026-11-30",
+    dateLabel: "30 Nov 2026",
+    groupLabel: "SEN, 30 NOV",
+    periodId: "nov-26",
+    accountId: "pribadi",
+    synced: true,
+  },
+  {
+    id: "tx-nov-4",
+    title: "Gym",
+    amount: 11000,
+    type: "expense",
+    category: "gym",
+    dateIso: "2026-11-28",
+    dateLabel: "28 Nov 2026",
+    groupLabel: "SAB, 28 NOV",
+    periodId: "nov-26",
+    accountId: "pribadi",
+    synced: true,
+  },
 
   // OKT 26 - PRIBADI
   {
@@ -288,6 +323,19 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateIso: "2026-10-25",
     dateLabel: "25 Okt 2026",
     groupLabel: "MIN, 25 OKT",
+    periodId: "okt-26",
+    accountId: "pribadi",
+    synced: true,
+  },
+  {
+    id: "tx-okt-2",
+    title: "Gym",
+    amount: 11000,
+    type: "expense",
+    category: "gym",
+    dateIso: "2026-10-18",
+    dateLabel: "18 Okt 2026",
+    groupLabel: "MIN, 18 OKT",
     periodId: "okt-26",
     accountId: "pribadi",
     synced: true,

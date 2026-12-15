@@ -10,29 +10,32 @@ export function PeriodFilter({
   selectedPeriod,
   onSelectPeriod,
 }: PeriodFilterProps) {
-  const monthPeriods = PERIODS.filter((p) => p.id !== "semua")
+  const mainPeriods = PERIODS.filter((p) => p.id !== "semua")
   const allPeriod = PERIODS.find((p) => p.id === "semua")!
 
   return (
-    <section className="flex flex-col gap-2">
-      <div className="flex items-center gap-2">
-        <span className="h-3.5 w-1 rounded-full bg-foreground" />
-        <h2 className="text-[11px] font-bold tracking-[0.14em] text-foreground uppercase">
+    <section className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between">
+        <h2 className="text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
           PERIODE
         </h2>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
-        {monthPeriods.map((period) => {
+      <div className="flex flex-wrap items-center gap-1 rounded-xl bg-muted/60 p-1">
+        {mainPeriods.map((period) => {
           const active = selectedPeriod === period.id
           return (
             <Button
               key={period.id}
               type="button"
               size="sm"
-              variant={active ? "default" : "outline"}
+              variant={active ? "default" : "ghost"}
               onClick={() => onSelectPeriod(period.id)}
-              className="h-7 shrink-0 rounded-full px-3 text-[11px] font-semibold tracking-wider uppercase"
+              className={`h-7 shrink-0 rounded-lg px-2.5 text-[11px] font-semibold tracking-wider uppercase ${
+                active
+                  ? "shadow-xs"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
             >
               {period.label}
             </Button>
@@ -44,9 +47,13 @@ export function PeriodFilter({
         <Button
           type="button"
           size="sm"
-          variant={selectedPeriod === allPeriod.id ? "default" : "outline"}
+          variant={selectedPeriod === allPeriod.id ? "default" : "ghost"}
           onClick={() => onSelectPeriod(allPeriod.id)}
-          className="h-7 shrink-0 rounded-full px-3 text-[11px] font-semibold tracking-wider uppercase"
+          className={`h-7 shrink-0 rounded-lg px-2.5 text-[11px] font-semibold tracking-wider uppercase ${
+            selectedPeriod === allPeriod.id
+              ? "shadow-xs"
+              : "text-muted-foreground hover:text-foreground"
+          }`}
         >
           {allPeriod.label}
         </Button>

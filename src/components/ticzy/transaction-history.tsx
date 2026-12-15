@@ -1,31 +1,10 @@
 import * as React from "react"
-import {
-  IconCar,
-  IconCash,
-  IconCheckbox,
-  IconCoffee,
-  IconDotsVertical,
-  IconPencil,
-  IconReceipt,
-  IconScissors,
-  IconShoppingBag,
-  IconSparkles,
-  IconToolsKitchen2,
-  IconTrash,
-  IconX,
-} from "@tabler/icons-react"
+import { IconCheckbox, IconTrash, IconX } from "@tabler/icons-react"
 
+import { TransactionItemRow } from "@/components/ticzy/transaction-item-row"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import { Checkbox } from "@/components/ui/checkbox"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import {
   Select,
   SelectContent,
@@ -33,63 +12,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import {
-  formatRupiah,
-  type CategoryKey,
-  type TiczyTransaction,
-} from "@/data/ticzy-data"
+import { formatRupiah, type TiczyTransaction } from "@/data/ticzy-data"
 
 export type TypeFilter = "semua" | "income" | "expense"
-
-function getCategoryVisual(category: CategoryKey) {
-  switch (category) {
-    case "gym":
-      return {
-        icon: <IconScissors className="size-4" />,
-        bg: "bg-emerald-500 text-emerald-950",
-      }
-    case "coffee":
-      return {
-        icon: <IconCoffee className="size-4" />,
-        bg: "bg-amber-800 text-amber-50",
-      }
-    case "food":
-      return {
-        icon: <IconToolsKitchen2 className="size-4" />,
-        bg: "bg-orange-400 text-orange-950",
-      }
-    case "transport":
-      return {
-        icon: <IconCar className="size-4" />,
-        bg: "bg-sky-400 text-sky-950",
-      }
-    case "shopping":
-      return {
-        icon: <IconShoppingBag className="size-4" />,
-        bg: "bg-violet-400 text-violet-950",
-      }
-    case "bills":
-      return {
-        icon: <IconReceipt className="size-4" />,
-        bg: "bg-rose-400 text-rose-950",
-      }
-    case "salary":
-      return {
-        icon: <IconCash className="size-4" />,
-        bg: "bg-emerald-400 text-emerald-950",
-      }
-    default:
-      return {
-        icon: <IconSparkles className="size-4" />,
-        bg: "bg-muted text-foreground",
-      }
-  }
-}
 
 interface TransactionHistoryProps {
   transactions: TiczyTransaction[]
   typeFilter: TypeFilter
   onTypeFilterChange: (value: TypeFilter) => void
+  onSelectTitle?: (title: string) => void
   onEdit: (tx: TiczyTransaction) => void
   onDelete: (tx: TiczyTransaction) => void
   onDeleteMany: (ids: string[]) => void
@@ -99,32 +30,19 @@ export function TransactionHistory({
   transactions,
   typeFilter,
   onTypeFilterChange,
+  onSelectTitle,
   onEdit,
   onDelete,
   onDeleteMany,
 }: TransactionHistoryProps) {
   const [selectionMode, setSelectionMode] = React.useState(false)
   const [selectedIds, setSelectedIds] = React.useState<Set<string>>(new Set())
-  const [menuOpenId, setMenuOpenId] = React.useState<string | null>(null)
-  const holdTimerRef = React.useRef<number | null>(null)
-
-  const clearHoldTimer = React.useCallback(() => {
-    if (holdTimerRef.current !== null) {
-      window.clearTimeout(holdTimerRef.current)
-      holdTimerRef.current = null
-    }
-  }, [])
-
-  React.useEffect(() => {
-    return () => clearHoldTimer()
-  }, [clearHoldTimer])
 
   React.useEffect(() => {
     setSelectedIds((prev) => {
       if (prev.size === 0) return prev
       const visibleSet = new Set(transactions.map((t) => t.id))
-      const next = new Set(Array.from(prev).filter((id) => visibleSet.has(id)))
-      return next
+      return new Set(Array.from(prev).filter((id) => visibleSet.has(id)))
     })
   }, [transactions])
 
@@ -202,12 +120,11 @@ export function TransactionHistory({
       {/* Header Row */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="h-3.5 w-1 rounded-full bg-foreground" />
-          <h2 className="text-[11px] font-bold tracking-[0.14em] text-foreground uppercase">
+          <h2 className="text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
             RIWAYAT TRANSAKSI
           </h2>
           <Badge
-            variant="outline"
+            variant="secondary"
             className="h-5 rounded-full px-2 text-[11px] font-semibold tabular-nums"
           >
             {transactions.length}
@@ -219,11 +136,11 @@ export function TransactionHistory({
             <Button
               type="button"
               size="sm"
-              variant={selectionMode ? "default" : "outline"}
+              variant={selectionMode ? "default" : "ghost"}
               onClick={() =>
                 selectionMode ? exitSelection() : setSelectionMode(true)
               }
-              className="h-7 rounded-full px-2.5 text-[11px] font-semibold"
+              className="h-7 rounded-lg px-2.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
             >
               <IconCheckbox className="size-3.5" />
               <span>{selectionMode ? "Selesai" : "Pilih"}</span>
@@ -234,7 +151,7 @@ export function TransactionHistory({
             value={typeFilter}
             onValueChange={(val) => onTypeFilterChange(val as TypeFilter)}
           >
-            <SelectTrigger className="h-7 w-28 rounded-full px-3 text-[11px] font-semibold tracking-wider uppercase sm:w-32">
+            <SelectTrigger className="h-7 w-28 rounded-lg border-border/70 px-2.5 text-[11px] font-semibold tracking-wider uppercase sm:w-32">
               <SelectValue placeholder={filterLabel}>{filterLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent align="end">
@@ -312,168 +229,38 @@ export function TransactionHistory({
                 className="flex flex-col gap-2"
               >
                 {/* Date Group Header */}
-                <div className="flex items-center justify-between px-0.5">
-                  <Badge className="h-5 rounded-full bg-foreground px-2.5 text-[10px] font-bold tracking-wider text-background uppercase hover:bg-foreground">
+                <div className="flex items-center justify-between px-1">
+                  <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
                     {group.groupLabel}
-                  </Badge>
+                  </span>
 
-                  <Badge
-                    variant="outline"
+                  <span
                     className={
                       isGroupNegative
-                        ? "h-5 rounded-full border-foreground/20 bg-rose-200/80 px-2.5 text-[11px] font-bold tabular-nums text-rose-950"
-                        : "h-5 rounded-full border-foreground/20 bg-emerald-200/80 px-2.5 text-[11px] font-bold tabular-nums text-emerald-950"
+                        ? "text-xs font-semibold tabular-nums text-rose-600 dark:text-rose-400"
+                        : "text-xs font-semibold tabular-nums text-emerald-600 dark:text-emerald-400"
                     }
                   >
                     {formatRupiah(group.netTotal, true)}
-                  </Badge>
+                  </span>
                 </div>
 
                 {/* Group Items inside one compact Card */}
-                <Card className="gap-0 overflow-hidden rounded-xl border border-border/90 bg-card py-0 shadow-xs">
-                  <CardContent className="divide-y divide-border/70 p-0">
-                    {group.items.map((tx) => {
-                      const visual = getCategoryVisual(tx.category)
-                      const signedValue =
-                        tx.type === "income" ? tx.amount : -tx.amount
-                      const isSelected = selectedIds.has(tx.id)
-
-                      return (
-                        <div
-                          key={tx.id}
-                          onClick={() => {
-                            if (selectionMode) toggleSelect(tx.id)
-                          }}
-                          onContextMenu={(e) => {
-                            if (selectionMode) return
-                            e.preventDefault()
-                            clearHoldTimer()
-                            setMenuOpenId(tx.id)
-                          }}
-                          onPointerDown={(e) => {
-                            if (selectionMode || e.button !== 0) return
-                            clearHoldTimer()
-                            holdTimerRef.current = window.setTimeout(() => {
-                              setMenuOpenId(tx.id)
-                              holdTimerRef.current = null
-                            }, 450)
-                          }}
-                          onPointerUp={clearHoldTimer}
-                          onPointerCancel={clearHoldTimer}
-                          onPointerLeave={clearHoldTimer}
-                          className={`flex select-none items-center justify-between gap-2.5 px-3 py-1.5 transition-colors ${
-                            selectionMode ? "cursor-pointer" : ""
-                          } ${
-                            isSelected
-                              ? "bg-primary/10 hover:bg-primary/15"
-                              : "hover:bg-accent/30"
-                          }`}
-                        >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            {selectionMode && (
-                              <Checkbox
-                                checked={isSelected}
-                                onCheckedChange={() => toggleSelect(tx.id)}
-                                onClick={(e) => e.stopPropagation()}
-                                aria-label={`Pilih ${tx.title}`}
-                              />
-                            )}
-
-                            <div
-                              className={`flex size-7 shrink-0 items-center justify-center rounded-full border border-foreground/20 ${visual.bg}`}
-                            >
-                              {visual.icon}
-                            </div>
-
-                            <div className="flex min-w-0 flex-col">
-                              <span className="truncate text-[13px] font-semibold leading-tight text-foreground">
-                                {tx.title}
-                              </span>
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="text-[10px] text-muted-foreground">
-                                  {tx.dateLabel}
-                                </span>
-                                {tx.synced && (
-                                  <Badge
-                                    variant="outline"
-                                    className="h-3.5 rounded-full border-emerald-600/40 bg-emerald-500/15 px-1.5 text-[8px] font-bold tracking-wider text-emerald-700 uppercase dark:text-emerald-300"
-                                  >
-                                    TERSINKRON
-                                  </Badge>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex shrink-0 items-center gap-1">
-                            <span
-                              className={`text-[13px] font-bold tabular-nums ${
-                                tx.type === "income"
-                                  ? "text-emerald-600 dark:text-emerald-400"
-                                  : "text-foreground"
-                              }`}
-                            >
-                              {formatRupiah(signedValue, tx.type === "income")}
-                            </span>
-
-                            {!selectionMode && (
-                              <DropdownMenu
-                                open={menuOpenId === tx.id}
-                                onOpenChange={(open) =>
-                                  setMenuOpenId(open ? tx.id : null)
-                                }
-                              >
-                                <DropdownMenuTrigger
-                                  render={
-                                    <Button
-                                      type="button"
-                                      size="icon"
-                                      variant="ghost"
-                                      aria-label={`Opsi untuk ${tx.title}`}
-                                      onPointerDown={(e) => e.stopPropagation()}
-                                      className="size-7 rounded-full text-muted-foreground hover:text-foreground"
-                                    />
-                                  }
-                                >
-                                  <IconDotsVertical className="size-3.5" />
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                  <DropdownMenuItem
-                                    onClick={() => {
-                                      setMenuOpenId(null)
-                                      onEdit(tx)
-                                    }}
-                                  >
-                                    <IconPencil className="size-4" />
-                                    <span>Edit</span>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuItem
-                                    onClick={() => {
-                                      setMenuOpenId(null)
-                                      startSelectionWith(tx.id)
-                                    }}
-                                  >
-                                    <IconCheckbox className="size-4" />
-                                    <span>Pilih</span>
-                                  </DropdownMenuItem>
-                                  <DropdownMenuSeparator />
-                                  <DropdownMenuItem
-                                    variant="destructive"
-                                    onClick={() => {
-                                      setMenuOpenId(null)
-                                      onDelete(tx)
-                                    }}
-                                  >
-                                    <IconTrash className="size-4" />
-                                    <span>Hapus</span>
-                                  </DropdownMenuItem>
-                                </DropdownMenuContent>
-                              </DropdownMenu>
-                            )}
-                          </div>
-                        </div>
-                      )
-                    })}
+                <Card className="gap-0 overflow-hidden rounded-xl border border-border/70 bg-card py-0 shadow-none">
+                  <CardContent className="divide-y divide-border/50 p-0">
+                    {group.items.map((tx) => (
+                      <TransactionItemRow
+                        key={tx.id}
+                        transaction={tx}
+                        selectionMode={selectionMode}
+                        isSelected={selectedIds.has(tx.id)}
+                        onToggleSelect={toggleSelect}
+                        onStartSelection={startSelectionWith}
+                        onRowClick={(item) => onSelectTitle?.(item.title)}
+                        onEdit={onEdit}
+                        onDelete={onDelete}
+                      />
+                    ))}
                   </CardContent>
                 </Card>
               </div>

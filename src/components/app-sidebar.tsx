@@ -1,6 +1,5 @@
 import * as React from "react"
 
-import { NavDocuments } from "@/components/nav-documents"
 import { NavMain, type TiczyTab } from "@/components/nav-main"
 import { NavSecondary } from "@/components/nav-secondary"
 import { NavUser } from "@/components/nav-user"
@@ -18,8 +17,6 @@ import {
   IconLayoutGrid,
   IconSparkles,
   IconUser,
-  IconWallet,
-  IconReport,
   IconSettings,
   IconHelp,
   IconInnerShadowTop,
@@ -65,18 +62,6 @@ const data = {
       icon: <IconHelp />,
     },
   ],
-  documents: [
-    {
-      name: "Dompet Pribadi",
-      url: "#",
-      icon: <IconWallet />,
-    },
-    {
-      name: "Laporan Bulanan",
-      url: "#",
-      icon: <IconReport />,
-    },
-  ],
 }
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
@@ -113,7 +98,6 @@ export function AppSidebar({
           onSelectTab={onSelectTab}
           onAddTransaction={onAddTransaction}
         />
-        <NavDocuments items={data.documents} />
         <NavSecondary items={data.navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
