@@ -2,14 +2,9 @@ import * as React from "react"
 import { invoke } from "@tauri-apps/api/core"
 import { save } from "@tauri-apps/plugin-dialog"
 import {
-  IconDeviceDesktop,
-  IconMoon,
   IconPlus,
   IconShare,
-  IconSun,
-  IconUser,
 } from "@tabler/icons-react"
-import { useTheme } from "next-themes"
 import { toast } from "sonner"
 
 import { AppSidebar } from "@/components/app-sidebar"
@@ -30,6 +25,7 @@ import { MobileBottomNav } from "@/components/ticzy/mobile-bottom-nav"
 import { MonthlyCashflowChart } from "@/components/ticzy/monthly-cashflow-chart"
 import { OnboardingView } from "@/components/ticzy/onboarding-view"
 import { PeriodFilter } from "@/components/ticzy/period-filter"
+import { ProfileView } from "@/components/ticzy/profile-view"
 import { ResponsiveDialog } from "@/components/ticzy/responsive-dialog"
 import { SettingsView } from "@/components/ticzy/settings-view"
 import { SupabaseSyncView } from "@/components/ticzy/supabase-sync-view"
@@ -53,7 +49,6 @@ import {
   saveFallback,
 } from "@/lib/db"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -97,7 +92,6 @@ function readInitialAuthUser(): AuthUser | null {
 }
 
 export function App() {
-  const { theme, setTheme } = useTheme()
   const [onboardingDone, setOnboardingDone] = React.useState<boolean>(
     readInitialOnboardingDone
   )
@@ -525,6 +519,19 @@ export function App() {
     setAuthUser(user)
   }
 
+  const handleUpdateProfileName = (newName: string) => {
+    setAuthUser((prev) => {
+      if (!prev) return prev
+      const updated = { ...prev, name: newName }
+      try {
+        localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify(updated))
+      } catch {
+        // ignore storage errors
+      }
+      return updated
+    })
+  }
+
   const handleLogout = () => {
     try {
       localStorage.removeItem(AUTH_SESSION_STORAGE_KEY)
@@ -742,72 +749,17 @@ export function App() {
                   onSelectPeriod={setSelectedPeriod}
                 />
               ) : (
-                <section className="mx-auto flex max-w-2xl flex-col gap-4">
-                  <div className="flex items-center gap-2">
-                    <span className="h-3.5 w-1 rounded-full bg-foreground" />
-                    <h2 className="text-xs font-bold tracking-[0.14em] uppercase">
-                      PROFIL & DOMPET
-                    </h2>
-                  </div>
-
-                  <Card className="rounded-xl">
-                    <CardContent className="flex items-center gap-4 p-4">
-                      <div className="flex size-11 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                        <IconUser className="size-5" />
-                      </div>
-                      <div className="flex flex-col">
-                        <span className="text-sm font-semibold">
-                          Pengguna Ticzy
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          pribadi@ticzy.app • Tersinkronisasi
-                        </span>
-                      </div>
-                    </CardContent>
-                  </Card>
-
-                  <Card className="rounded-xl">
-                    <CardHeader className="pb-2">
-                      <CardTitle className="text-sm font-semibold">
-                        Tema Tampilan
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="grid grid-cols-3 gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={theme === "light" ? "default" : "outline"}
-                        onClick={() => setTheme("light")}
-                        className="rounded-lg"
-                      >
-                        <IconSun className="size-4" />
-                        <span>Terang</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={theme === "dark" ? "default" : "outline"}
-                        onClick={() => setTheme("dark")}
-                        className="rounded-lg"
-                      >
-                        <IconMoon className="size-4" />
-                        <span>Gelap</span>
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={
-                          !theme || theme === "system" ? "default" : "outline"
-                        }
-                        onClick={() => setTheme("system")}
-                        className="rounded-lg"
-                      >
-                        <IconDeviceDesktop className="size-4" />
-                        <span>Sistem</span>
-                      </Button>
-                    </CardContent>
-                  </Card>
-                </section>
+                <ProfileView
+                  authUser={authUser}
+                  books={books}
+                  transactions={transactions}
+                  onUpdateProfileName={handleUpdateProfileName}
+                  onOpenManageBooks={() => setBooksOpen(true)}
+                  onOpenSupabaseSync={() => setSyncOpen(true)}
+                  onOpenImportExport={() => setImportExportOpen(true)}
+                  onOpenSettings={() => setSettingsOpen(true)}
+                  onLogout={handleLogout}
+                />
               )}
             </div>
           </div>
