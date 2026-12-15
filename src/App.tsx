@@ -34,13 +34,18 @@ import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {
   ACCOUNTS,
+  DEFAULT_BOOK_ID,
+  generateBookUuid,
   INITIAL_TRANSACTIONS,
+  parseBackupTransactions,
+  serializeBackupTransactions,
   TODAY_ISO,
   type AccountBook,
   type AccountId,
   type CategoryKey,
   type PeriodId,
   type TiczyTransaction,
+  type BackupTransactionItem,
 } from "@/data/ticzy-data"
 
 export function App() {
@@ -48,7 +53,7 @@ export function App() {
   const [activeTab, setActiveTab] = React.useState<TiczyTab>("beranda")
   const [books, setBooks] = React.useState<AccountBook[]>(ACCOUNTS)
   const [selectedAccount, setSelectedAccount] =
-    React.useState<AccountId>("pribadi")
+    React.useState<AccountId>(DEFAULT_BOOK_ID)
   const [selectedPeriod, setSelectedPeriod] =
     React.useState<PeriodId>("des-26")
   const [typeFilter, setTypeFilter] = React.useState<TypeFilter>("semua")
@@ -149,16 +154,17 @@ export function App() {
   }
 
   const handleExportJson = () => {
-    const blob = new Blob([JSON.stringify(transactions, null, 2)], {
+    const payload = serializeBackupTransactions(transactions)
+    const blob = new Blob([JSON.stringify(payload)], {
       type: "application/json",
     })
     const url = URL.createObjectURL(blob)
     const link = document.createElement("a")
     link.href = url
-    link.download = "ticzy-transactions.json"
+    link.download = `Backup_Keuangan_${Date.now()}.json`
     link.click()
     URL.revokeObjectURL(url)
-    toast.success("Data transaksi berhasil diekspor ke JSON.")
+    toast.success(`${payload.length} transaksi berhasil diekspor ke JSON.`)
   }
 
   const handleImportJson = async (file: File) => {
@@ -169,7 +175,11 @@ export function App() {
         toast.error("Format JSON tidak valid (harus berupa array transaksi).")
         return
       }
-      const imported = parsed as TiczyTransaction[]
+      const bookIds = new Set(books.map((b) => b.id))
+      const imported = parseBackupTransactions(
+        parsed as BackupTransactionItem[],
+        bookIds
+      )
       setTransactions(imported)
       toast.success(`${imported.length} transaksi berhasil diimpor.`)
     } catch {
@@ -188,7 +198,7 @@ export function App() {
   }
 
   const handleAddBook = (label: string) => {
-    const id = `${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now()}`
+    const id = generateBookUuid()
     const newBook: AccountBook = { id, label: label.toUpperCase() }
     setBooks((prev) => [...prev, newBook])
     toast.success(`Buku "${label}" berhasil ditambahkan.`)
@@ -202,8 +212,11 @@ export function App() {
   }
 
   const handleDeleteBook = (id: AccountId) => {
-    if (books.length <= 1) return
     const target = books.find((b) => b.id === id)
+    if (books.length <= 1 || target?.isDefault || id === DEFAULT_BOOK_ID) {
+      toast.error("Buku default tidak dapat dihapus.")
+      return
+    }
     const remaining = books.filter((b) => b.id !== id)
     setBooks(remaining)
     if (selectedAccount === id) {

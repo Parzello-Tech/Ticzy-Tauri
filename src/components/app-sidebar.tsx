@@ -32,7 +32,12 @@ import {
   SidebarHeader,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { ACCOUNTS, type AccountBook, type AccountId } from "@/data/ticzy-data"
+import {
+  ACCOUNTS,
+  DEFAULT_BOOK_ID,
+  type AccountBook,
+  type AccountId,
+} from "@/data/ticzy-data"
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   activeTab?: TiczyTab
@@ -53,7 +58,7 @@ export function AppSidebar({
   onOpenManageBooks,
   onOpenImportExport,
   books = ACCOUNTS,
-  selectedAccount = "pribadi",
+  selectedAccount = DEFAULT_BOOK_ID,
   onSelectAccount,
   ...props
 }: AppSidebarProps) {

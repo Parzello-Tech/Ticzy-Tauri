@@ -212,6 +212,14 @@ export function ManageBooksView({
                           <span className="truncate text-sm font-semibold text-foreground">
                             {displayLabel}
                           </span>
+                          {book.isDefault && (
+                            <Badge
+                              variant="secondary"
+                              className="h-4.5 rounded-full px-2 text-[9px] font-bold uppercase"
+                            >
+                              Default
+                            </Badge>
+                          )}
                           {isActive && (
                             <Badge className="h-4.5 rounded-full px-2 text-[9px] font-bold uppercase">
                               Aktif
@@ -220,7 +228,7 @@ export function ManageBooksView({
                         </div>
                         <span className="text-[11px] text-muted-foreground tabular-nums">
                           {stats.count} transaksi • Saldo{" "}
-                          {formatRupiah(stats.balance)}
+                          {formatRupiah(stats.balance)} • ID: {book.id}
                         </span>
                       </div>
                     )}
@@ -246,8 +254,13 @@ export function ManageBooksView({
                         type="button"
                         size="icon"
                         variant="ghost"
-                        disabled={books.length <= 1}
+                        disabled={Boolean(book.isDefault) || books.length <= 1}
                         onClick={() => setConfirmDeleteBook(book)}
+                        title={
+                          book.isDefault
+                            ? "Buku default tidak dapat dihapus"
+                            : `Hapus ${displayLabel}`
+                        }
                         aria-label={`Hapus ${displayLabel}`}
                         className="size-8 rounded-full text-muted-foreground hover:text-destructive disabled:opacity-30"
                       >

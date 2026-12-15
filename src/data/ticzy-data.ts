@@ -2,6 +2,7 @@ export type AccountId = string
 export interface AccountBook {
   id: AccountId
   label: string
+  isDefault?: boolean
 }
 export type PeriodId =
   | "hari-ini"
@@ -32,15 +33,30 @@ export interface TiczyTransaction {
   dateIso: string // YYYY-MM-DD
   dateLabel: string // e.g. "14 Des 2026"
   groupLabel: string // e.g. "KEMARIN", "MIN, 13 DES"
-  periodId: Exclude<PeriodId, "semua">
+  periodId: string
   accountId: AccountId
   synced: boolean
 }
 
+export const DEFAULT_BOOK_ID = "00000000-0000-4000-8000-000000000001"
+export const BISNIS_BOOK_ID = "00000000-0000-4000-8000-000000000002"
+export const TABUNGAN_BOOK_ID = "00000000-0000-4000-8000-000000000003"
+
+export function generateBookUuid(): string {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID()
+  }
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0
+    const v = c === "x" ? r : (r & 0x3) | 0x8
+    return v.toString(16)
+  })
+}
+
 export const ACCOUNTS: AccountBook[] = [
-  { id: "pribadi", label: "PRIBADI" },
-  { id: "bisnis", label: "BISNIS" },
-  { id: "tabungan", label: "TABUNGAN" },
+  { id: DEFAULT_BOOK_ID, label: "PRIBADI", isDefault: true },
+  { id: BISNIS_BOOK_ID, label: "BISNIS" },
+  { id: TABUNGAN_BOOK_ID, label: "TABUNGAN" },
 ]
 
 export const PERIODS: { id: PeriodId; label: string }[] = [
@@ -64,7 +80,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "14 Des 2026",
     groupLabel: "KEMARIN",
     periodId: "des-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -77,7 +93,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "13 Des 2026",
     groupLabel: "MIN, 13 DES",
     periodId: "des-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -90,7 +106,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "12 Des 2026",
     groupLabel: "SAB, 12 DES",
     periodId: "des-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -103,7 +119,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "12 Des 2026",
     groupLabel: "SAB, 12 DES",
     periodId: "des-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -116,7 +132,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "11 Des 2026",
     groupLabel: "JUM, 11 DES",
     periodId: "des-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -129,7 +145,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "11 Des 2026",
     groupLabel: "JUM, 11 DES",
     periodId: "des-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -142,7 +158,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "10 Des 2026",
     groupLabel: "KAM, 10 DES",
     periodId: "des-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -155,7 +171,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "9 Des 2026",
     groupLabel: "RAB, 9 DES",
     periodId: "des-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -168,7 +184,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "8 Des 2026",
     groupLabel: "SEL, 8 DES",
     periodId: "des-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -181,7 +197,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "7 Des 2026",
     groupLabel: "SEN, 7 DES",
     periodId: "des-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -194,7 +210,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "6 Des 2026",
     groupLabel: "MIN, 6 DES",
     periodId: "des-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -207,7 +223,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "5 Des 2026",
     groupLabel: "SAB, 5 DES",
     periodId: "des-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -220,7 +236,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "4 Des 2026",
     groupLabel: "JUM, 4 DES",
     periodId: "des-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -233,7 +249,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "3 Des 2026",
     groupLabel: "KAM, 3 DES",
     periodId: "des-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -246,7 +262,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "2 Des 2026",
     groupLabel: "RAB, 2 DES",
     periodId: "des-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -259,7 +275,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "1 Des 2026",
     groupLabel: "SEL, 1 DES",
     periodId: "des-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
 
@@ -274,7 +290,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "25 Nov 2026",
     groupLabel: "RAB, 25 NOV",
     periodId: "nov-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -287,7 +303,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "20 Nov 2026",
     groupLabel: "JUM, 20 NOV",
     periodId: "nov-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -300,7 +316,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "30 Nov 2026",
     groupLabel: "SEN, 30 NOV",
     periodId: "nov-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -313,7 +329,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "28 Nov 2026",
     groupLabel: "SAB, 28 NOV",
     periodId: "nov-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
 
@@ -328,7 +344,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "25 Okt 2026",
     groupLabel: "MIN, 25 OKT",
     periodId: "okt-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
   {
@@ -341,7 +357,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "18 Okt 2026",
     groupLabel: "MIN, 18 OKT",
     periodId: "okt-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
 
@@ -356,7 +372,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "25 Sep 2026",
     groupLabel: "JUM, 25 SEP",
     periodId: "sep-26",
-    accountId: "pribadi",
+    accountId: DEFAULT_BOOK_ID,
     synced: true,
   },
 
@@ -371,7 +387,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "10 Des 2026",
     groupLabel: "KAM, 10 DES",
     periodId: "des-26",
-    accountId: "bisnis",
+    accountId: BISNIS_BOOK_ID,
     synced: true,
   },
   {
@@ -384,7 +400,7 @@ export const INITIAL_TRANSACTIONS: TiczyTransaction[] = [
     dateLabel: "5 Des 2026",
     groupLabel: "SAB, 5 DES",
     periodId: "des-26",
-    accountId: "tabungan",
+    accountId: TABUNGAN_BOOK_ID,
     synced: true,
   },
 ]
@@ -398,4 +414,173 @@ export function formatRupiah(amount: number, showSign = false): string {
     return `+Rp ${absFormatted}`
   }
   return `Rp ${absFormatted}`
+}
+
+const MONTH_SHORT_ID = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+]
+const DAY_SHORT_ID = ["MIN", "SEN", "SEL", "RAB", "KAM", "JUM", "SAB"]
+
+export function formatTransactionDateMeta(isoDate: string): {
+  dateLabel: string
+  groupLabel: string
+  periodId: string
+} {
+  const [y, m, d] = isoDate.split("-").map(Number)
+  const dateObj = new Date(y || 2026, (m || 1) - 1, d || 1)
+  const monthName = MONTH_SHORT_ID[dateObj.getMonth()] ?? "Des"
+  const dayName = DAY_SHORT_ID[dateObj.getDay()] ?? "SEN"
+
+  const dateLabel = `${dateObj.getDate()} ${monthName} ${dateObj.getFullYear()}`
+  let groupLabel = `${dayName}, ${dateObj.getDate()} ${monthName.toUpperCase()}`
+  if (isoDate === TODAY_ISO) groupLabel = "HARI INI"
+  else if (isoDate === "2026-12-14") groupLabel = "KEMARIN"
+
+  let periodId = `${y}-${String(m).padStart(2, "0")}`
+  if (y === 2026 && m === 9) periodId = "sep-26"
+  else if (y === 2026 && m === 10) periodId = "okt-26"
+  else if (y === 2026 && m === 11) periodId = "nov-26"
+  else if (y === 2026 && m === 12) periodId = "des-26"
+
+  return { dateLabel, groupLabel, periodId }
+}
+
+export function mapBackupCategory(
+  rawCategory: string | undefined,
+  type: TransactionType
+): CategoryKey {
+  if (type === "income") return "salary"
+  switch (rawCategory) {
+    case "personal_care_beauty":
+    case "gym":
+      return "gym"
+    case "cafe_resto":
+    case "coffee":
+      return "coffee"
+    case "food_beverage":
+    case "food":
+      return "food"
+    case "transportation":
+    case "transport":
+      return "transport"
+    case "utilities_bills":
+    case "subscription_entertainment":
+    case "bills":
+      return "bills"
+    case "shopping_misc":
+    case "clothing_accessories":
+    case "electronics_technology":
+    case "shopping":
+      return "shopping"
+    case "salary":
+      return "salary"
+    default:
+      return "other"
+  }
+}
+
+export function toBackupCategory(category: CategoryKey): string {
+  switch (category) {
+    case "gym":
+      return "personal_care_beauty"
+    case "coffee":
+      return "cafe_resto"
+    case "food":
+      return "food_beverage"
+    case "transport":
+      return "transportation"
+    case "bills":
+      return "utilities_bills"
+    case "shopping":
+      return "shopping_misc"
+    case "salary":
+      return "salary"
+    default:
+      return "other"
+  }
+}
+
+export interface BackupTransactionItem {
+  id?: string | number | null
+  user_id?: string | number | null
+  transaction_date?: string
+  description?: string
+  amount?: number
+  type?: string
+  category?: string
+  book_id?: string
+  // Also support internal format
+  title?: string
+  dateIso?: string
+  accountId?: string
+}
+
+export function parseBackupTransactions(
+  rawItems: BackupTransactionItem[],
+  availableBookIds: Set<string>
+): TiczyTransaction[] {
+  return rawItems.map((item, idx) => {
+    const rawType: TransactionType =
+      item.type === "income" ? "income" : "expense"
+
+    const dateIso =
+      item.dateIso ??
+      (typeof item.transaction_date === "string"
+        ? item.transaction_date.slice(0, 10)
+        : TODAY_ISO)
+
+    const { dateLabel, groupLabel, periodId } =
+      formatTransactionDateMeta(dateIso)
+
+    const rawBook = item.accountId ?? item.book_id ?? DEFAULT_BOOK_ID
+    const accountId =
+      rawBook === "default" || rawBook === "pribadi"
+        ? DEFAULT_BOOK_ID
+        : availableBookIds.has(rawBook)
+          ? rawBook
+          : DEFAULT_BOOK_ID
+
+    return {
+      id:
+        item.id !== null && item.id !== undefined
+          ? String(item.id)
+          : `imp-${idx}-${dateIso}`,
+      title: (item.title ?? item.description ?? "Transaksi").trim(),
+      amount: Math.abs(Number(item.amount) || 0),
+      type: rawType,
+      category: mapBackupCategory(item.category, rawType),
+      dateIso,
+      dateLabel,
+      groupLabel,
+      periodId,
+      accountId,
+      synced: true,
+    }
+  })
+}
+
+export function serializeBackupTransactions(
+  transactions: TiczyTransaction[]
+): BackupTransactionItem[] {
+  return transactions.map((tx) => ({
+    id: null,
+    user_id: null,
+    transaction_date: `${tx.dateIso}T00:00:00.000`,
+    description: tx.title,
+    amount: tx.amount,
+    type: tx.type,
+    category: toBackupCategory(tx.category),
+    book_id: tx.accountId,
+  }))
 }
