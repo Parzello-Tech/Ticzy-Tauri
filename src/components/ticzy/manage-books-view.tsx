@@ -3,6 +3,7 @@ import {
   IconArrowLeft,
   IconCheck,
   IconDotsVertical,
+  IconEraser,
   IconPencil,
   IconPlus,
   IconShield,
@@ -46,6 +47,7 @@ interface ManageBooksViewProps {
   onAddBook: (book: Omit<AccountBook, "id">) => void
   onUpdateBook: (book: AccountBook) => void
   onDeleteBook: (id: AccountId) => void
+  onClearBook: (id: AccountId) => void
   onBack: () => void
 }
 
@@ -57,6 +59,7 @@ export function ManageBooksView({
   onAddBook,
   onUpdateBook,
   onDeleteBook,
+  onClearBook,
   onBack,
 }: ManageBooksViewProps) {
   const [formOpen, setFormOpen] = React.useState(false)
@@ -67,6 +70,8 @@ export function ManageBooksView({
   const [icon, setIcon] = React.useState<BookIconKey>("wallet")
 
   const [confirmDeleteBook, setConfirmDeleteBook] =
+    React.useState<AccountBook | null>(null)
+  const [confirmClearBook, setConfirmClearBook] =
     React.useState<AccountBook | null>(null)
 
   const bookStats = React.useMemo(() => {
@@ -264,6 +269,16 @@ export function ManageBooksView({
                   )}
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
+                    disabled={stats.count === 0}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setConfirmClearBook(book)
+                    }}
+                  >
+                    <IconEraser className="size-4" />
+                    <span>Kosongkan Buku</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
                     variant="destructive"
                     disabled={Boolean(book.isDefault) || books.length <= 1}
                     onClick={(e) => {
@@ -433,6 +448,46 @@ export function ManageBooksView({
               className="h-10 rounded-full font-semibold"
             >
               Ya, Hapus
+            </Button>
+          </div>
+        }
+      />
+
+      {/* Clear Book Confirmation (Modal on Desktop, Bottom Drawer on Mobile) */}
+      <ResponsiveDialog
+        open={Boolean(confirmClearBook)}
+        onOpenChange={(open) => {
+          if (!open) setConfirmClearBook(null)
+        }}
+        headerCentered
+        title={`Kosongkan Buku ${confirmClearBook ? confirmClearBook.label : ""}?`}
+        description={
+          confirmClearBook
+            ? `Semua ${bookStats.get(confirmClearBook.id)?.count ?? 0} transaksi di buku ini akan dihapus. Buku tetap dipertahankan.`
+            : undefined
+        }
+        footer={
+          <div className="grid w-full grid-cols-2 gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmClearBook(null)}
+              className="h-10 rounded-full font-semibold"
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => {
+                if (confirmClearBook) {
+                  onClearBook(confirmClearBook.id)
+                  setConfirmClearBook(null)
+                }
+              }}
+              className="h-10 rounded-full font-semibold"
+            >
+              Ya, Kosongkan
             </Button>
           </div>
         }

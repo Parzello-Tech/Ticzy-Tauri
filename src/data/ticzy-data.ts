@@ -305,11 +305,15 @@ export function parseBackupTransactions(
           ? rawBook
           : DEFAULT_BOOK_ID
 
+    const rawId =
+      item.id !== null && item.id !== undefined ? String(item.id).trim() : ""
+    const generatedId =
+      typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+        ? crypto.randomUUID()
+        : `imp-${Date.now()}-${idx}-${dateIso}`
+
     return {
-      id:
-        item.id !== null && item.id !== undefined
-          ? String(item.id)
-          : `imp-${idx}-${dateIso}`,
+      id: rawId || generatedId,
       title: (item.title ?? item.description ?? "Transaksi").trim(),
       amount: Math.abs(Number(item.amount) || 0),
       type: rawType,
@@ -328,7 +332,7 @@ export function serializeBackupTransactions(
   transactions: TiczyTransaction[]
 ): BackupTransactionItem[] {
   return transactions.map((tx) => ({
-    id: null,
+    id: tx.id,
     user_id: null,
     transaction_date: `${tx.dateIso}T00:00:00.000`,
     description: tx.title,

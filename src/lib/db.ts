@@ -425,6 +425,17 @@ export async function dbDeleteBook(id: AccountId): Promise<void> {
   )
 }
 
+export async function dbClearBookTransactions(
+  bookId: AccountId
+): Promise<void> {
+  if (!isTauriRuntime()) return
+  const db = await getDb()
+  await db.execute(
+    `UPDATE transactions SET is_deleted = 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE book_id = $1 AND COALESCE(is_deleted, 0) = 0;`,
+    [bookId]
+  )
+}
+
 export async function dbInsertTransaction(
   tx: TiczyTransaction
 ): Promise<void> {
@@ -507,6 +518,14 @@ export async function dbUpdateCategoryForTitle(
      WHERE book_id = $2 AND LOWER(TRIM(description)) = LOWER(TRIM($3)) AND COALESCE(is_deleted, 0) = 0;`,
     [toBackupCategory(category), accountId, title]
   )
+}
+
+export async function dbUpsertTransactions(
+  items: TiczyTransaction[]
+): Promise<void> {
+  if (!isTauriRuntime() || items.length === 0) return
+  const db = await getDb()
+  await batchInsertTransactions(db, items)
 }
 
 export async function dbReplaceAllTransactions(

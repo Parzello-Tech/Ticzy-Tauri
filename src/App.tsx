@@ -1,4 +1,6 @@
 import * as React from "react"
+import { invoke } from "@tauri-apps/api/core"
+import { save } from "@tauri-apps/plugin-dialog"
 import {
   IconDeviceDesktop,
   IconMoon,
@@ -17,7 +19,10 @@ import { BalanceHeroCard } from "@/components/ticzy/balance-hero-card"
 import { CategoryDetailView } from "@/components/ticzy/category-detail-view"
 import { CategoryView } from "@/components/ticzy/category-view"
 import { FinancialRecapView } from "@/components/ticzy/financial-recap-view"
-import { ImportExportView } from "@/components/ticzy/import-export-view"
+import {
+  ImportExportView,
+  type ImportSummary,
+} from "@/components/ticzy/import-export-view"
 import { ManageBooksView } from "@/components/ticzy/manage-books-view"
 import { MobileBottomNav } from "@/components/ticzy/mobile-bottom-nav"
 import { MonthlyCashflowChart } from "@/components/ticzy/monthly-cashflow-chart"
@@ -30,14 +35,15 @@ import {
 } from "@/components/ticzy/transaction-history"
 import {
   dbAddBook,
+  dbClearBookTransactions,
   dbDeleteBook,
   dbInsertTransaction,
-  dbReplaceAllTransactions,
   dbRestoreTransactions,
   dbSoftDeleteTransactions,
   dbUpdateBook,
   dbUpdateCategoryForTitle,
   dbUpdateTransaction,
+  dbUpsertTransactions,
   loadAppData,
   saveFallback,
 } from "@/lib/db"
@@ -235,38 +241,157 @@ export function App() {
     )
   }
 
-  const handleExportJson = () => {
+  const handleExportJson = async () => {
     const payload = serializeBackupTransactions(transactions)
-    const blob = new Blob([JSON.stringify(payload)], {
-      type: "application/json",
-    })
-    const url = URL.createObjectURL(blob)
-    const link = document.createElement("a")
-    link.href = url
-    link.download = `Backup_Keuangan_${Date.now()}.json`
-    link.click()
-    URL.revokeObjectURL(url)
-    toast.success(`${payload.length} transaksi berhasil diekspor ke JSON.`)
+    const jsonText = JSON.stringify(payload, null, 2)
+    const defaultName = `Backup_Keuangan_${Date.now()}.json`
+
+    try {
+      const isTauri =
+        typeof window !== "undefined" && "__TAURI_INTERNALS__" in window
+
+      if (isTauri) {
+        const filePath = await save({
+          title: "Simpan Backup JSON",
+          defaultPath: defaultName,
+          filters: [{ name: "JSON", extensions: ["json"] }],
+        })
+        if (!filePath) return
+        await invoke("save_export_file", {
+          path: filePath,
+          content: jsonText,
+        })
+        toast.success(`${payload.length} transaksi berhasil diekspor ke JSON.`)
+        return
+      }
+
+      const savePicker = (
+        window as Window & {
+          showSaveFilePicker?: (options?: {
+            suggestedName?: string
+            types?: {
+              description?: string
+              accept: Record<string, string[]>
+            }[]
+          }) => Promise<{
+            createWritable: () => Promise<{
+              write: (data: string) => Promise<void>
+              close: () => Promise<void>
+            }>
+          }>
+        }
+      ).showSaveFilePicker
+
+      if (typeof savePicker === "function") {
+        const handle = await savePicker({
+          suggestedName: defaultName,
+          types: [
+            {
+              description: "JSON File",
+              accept: { "application/json": [".json"] },
+            },
+          ],
+        })
+        const writable = await handle.createWritable()
+        await writable.write(jsonText)
+        await writable.close()
+        toast.success(`${payload.length} transaksi berhasil diekspor ke JSON.`)
+        return
+      }
+
+      const blob = new Blob([jsonText], { type: "application/json" })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement("a")
+      link.href = url
+      link.download = defaultName
+      link.click()
+      URL.revokeObjectURL(url)
+      toast.success(`${payload.length} transaksi berhasil diekspor ke JSON.`)
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return
+      }
+      console.error("Export JSON error:", err)
+      toast.error("Gagal mengekspor file JSON.")
+    }
   }
 
-  const handleImportJson = async (file: File) => {
+  const handleImportJson = async (file: File): Promise<ImportSummary | null> => {
     try {
       const text = await file.text()
       const parsed = JSON.parse(text)
       if (!Array.isArray(parsed)) {
         toast.error("Format JSON tidak valid (harus berupa array transaksi).")
-        return
+        return null
       }
       const bookIds = new Set(books.map((b) => b.id))
       const imported = parseBackupTransactions(
         parsed as BackupTransactionItem[],
         bookIds
       )
-      setTransactions(imported)
-      await dbReplaceAllTransactions(imported)
-      toast.success(`${imported.length} transaksi berhasil diimpor.`)
+      const existingIds = new Set(transactions.map((t) => t.id))
+      const updatedCount = imported.filter((t) => existingIds.has(t.id)).length
+      const addedCount = imported.length - updatedCount
+
+      let incomeCount = 0
+      let expenseCount = 0
+      let totalIncome = 0
+      let totalExpense = 0
+      const bookCountMap = new Map<string, number>()
+
+      for (const tx of imported) {
+        if (tx.type === "income") {
+          incomeCount += 1
+          totalIncome += tx.amount
+        } else {
+          expenseCount += 1
+          totalExpense += tx.amount
+        }
+        bookCountMap.set(tx.accountId, (bookCountMap.get(tx.accountId) ?? 0) + 1)
+      }
+
+      const bookBreakdown = Array.from(bookCountMap.entries()).map(
+        ([bookId, count]) => ({
+          bookName: books.find((b) => b.id === bookId)?.label ?? "Pribadi",
+          count,
+        })
+      )
+
+      setTransactions((prev) => {
+        const mergedMap = new Map<string, TiczyTransaction>()
+        for (const tx of prev) {
+          mergedMap.set(tx.id, tx)
+        }
+        for (const tx of imported) {
+          mergedMap.set(tx.id, tx)
+        }
+        return Array.from(mergedMap.values()).sort((a, b) =>
+          b.dateIso.localeCompare(a.dateIso)
+        )
+      })
+      await dbUpsertTransactions(imported)
+      toast.success(
+        `Import selesai: ${addedCount} baru ditambahkan, ${updatedCount} diperbarui.`
+      )
+
+      return {
+        fileName: file.name,
+        totalImported: imported.length,
+        addedCount,
+        updatedCount,
+        incomeCount,
+        expenseCount,
+        totalIncome,
+        totalExpense,
+        bookBreakdown,
+        importedAt: new Date().toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      }
     } catch {
       toast.error("Gagal membaca file JSON.")
+      return null
     }
   }
 
@@ -322,6 +447,18 @@ export function App() {
     )
     toast.success(
       `Buku "${target ? target.label : id}" dihapus.`
+    )
+  }
+
+  const handleClearBook = (id: AccountId) => {
+    const target = books.find((b) => b.id === id)
+    const clearedCount = transactions.filter((t) => t.accountId === id).length
+    setTransactions((prev) => prev.filter((t) => t.accountId !== id))
+    void dbClearBookTransactions(id).catch((err) =>
+      console.error("SQLite clear book error:", err)
+    )
+    toast.success(
+      `Buku "${target ? target.label : id}" dikosongkan (${clearedCount} transaksi dihapus).`
     )
   }
 
@@ -393,6 +530,7 @@ export function App() {
                   onAddBook={handleAddBook}
                   onUpdateBook={handleUpdateBook}
                   onDeleteBook={handleDeleteBook}
+                  onClearBook={handleClearBook}
                   onBack={() => setBooksOpen(false)}
                 />
               ) : settingsOpen ? (
