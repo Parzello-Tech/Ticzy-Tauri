@@ -300,8 +300,8 @@ export function SettingsView({ onBack }: SettingsViewProps) {
         open={aboutOpen}
         onOpenChange={setAboutOpen}
         headerCentered
-        title="TENTANG TICZY"
-        titleClassName="text-center text-base font-bold tracking-[0.16em] uppercase"
+        title="Ticzy: Money Tracker"
+        titleClassName="text-center text-base font-bold tracking-tight"
         description="Versi 1.3.1"
         footer={
           <Button
@@ -314,8 +314,23 @@ export function SettingsView({ onBack }: SettingsViewProps) {
         }
       >
         <div className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-muted/40 p-4 text-sm leading-relaxed text-foreground">
+          <div className="flex items-center gap-3">
+            <img
+              src="/ticzy-logo.png"
+              alt="Logo Ticzy: Money Tracker"
+              className="size-11 rounded-xl shadow-xs"
+            />
+            <div className="flex flex-col">
+              <span className="font-bold text-foreground">
+                Ticzy: Money Tracker
+              </span>
+              <span className="text-xs text-muted-foreground">
+                Pencatat Keuangan Pribadi
+              </span>
+            </div>
+          </div>
           <p>
-            <strong>TICZY</strong> adalah aplikasi pencatat keuangan pribadi yang
+            <strong>Ticzy: Money Tracker</strong> adalah aplikasi pencatat keuangan pribadi yang
             dirancang untuk membantu memantau pemasukan, pengeluaran, kategori,
             dan rekap arus kas harian maupun bulanan secara cepat dan ringkas.
           </p>

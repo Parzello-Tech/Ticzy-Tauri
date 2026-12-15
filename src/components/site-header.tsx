@@ -1,4 +1,3 @@
-import * as React from "react"
 import {
   IconLogin,
   IconLogout,
@@ -7,8 +6,8 @@ import {
   IconUser,
 } from "@tabler/icons-react"
 import { useTheme } from "next-themes"
-import { toast } from "sonner"
 
+import type { AuthUser } from "@/components/ticzy/auth-view"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
@@ -24,23 +23,31 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 
 interface SiteHeaderProps {
+  authUser?: AuthUser | null
+  onLogout?: () => void
   onOpenProfile?: () => void
 }
 
-export function SiteHeader({ onOpenProfile }: SiteHeaderProps) {
+export function SiteHeader({
+  authUser,
+  onLogout,
+  onOpenProfile,
+}: SiteHeaderProps) {
   const { resolvedTheme, setTheme } = useTheme()
   const isDark = resolvedTheme === "dark"
-  const [isLoggedIn, setIsLoggedIn] = React.useState(true)
-
-  const handleAuthToggle = () => {
-    if (isLoggedIn) {
-      setIsLoggedIn(false)
-      toast.info("Berhasil keluar dari akun.")
-    } else {
-      setIsLoggedIn(true)
-      toast.success("Berhasil masuk sebagai MUHAMMAD KHOLIS.")
-    }
-  }
+  const displayName = authUser?.name ?? "Tamu (Guest)"
+  const displayEmail = authUser?.email ?? "Mode Lokal"
+  const isGuest = authUser?.isGuest ?? true
+  const initials = authUser
+    ? authUser.isGuest
+      ? "G"
+      : authUser.name
+          .split(" ")
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((w) => w[0]?.toUpperCase() ?? "")
+          .join("") || "U"
+    : "?"
 
   return (
     <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 backdrop-blur-md transition-[width,height] ease-linear md:static md:h-(--header-height) group-has-data-[collapsible=icon]/sidebar-wrapper:md:h-(--header-height)">
@@ -83,7 +90,7 @@ export function SiteHeader({ onOpenProfile }: SiteHeaderProps) {
               <Avatar className="size-10 border border-border md:size-9">
                 <AvatarImage src="/avatars/shadcn.jpg" alt="Pengguna Ticzy" />
                 <AvatarFallback className="bg-muted text-xs font-semibold">
-                  {isLoggedIn ? "MK" : "?"}
+                  {initials}
                 </AvatarFallback>
               </Avatar>
             </DropdownMenuTrigger>
@@ -91,10 +98,10 @@ export function SiteHeader({ onOpenProfile }: SiteHeaderProps) {
               <DropdownMenuGroup>
                 <DropdownMenuLabel className="flex flex-col gap-0.5 py-1.5">
                   <span className="text-xs font-bold text-foreground">
-                    {isLoggedIn ? "MUHAMMAD KHOLIS" : "Mode Tamu"}
+                    {displayName}
                   </span>
                   <span className="text-[11px] font-normal text-muted-foreground">
-                    {isLoggedIn ? "parzivalxdd@gmail.com" : "Belum masuk"}
+                    {displayEmail}
                   </span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
@@ -104,18 +111,18 @@ export function SiteHeader({ onOpenProfile }: SiteHeaderProps) {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  variant={isLoggedIn ? "destructive" : "default"}
-                  onClick={handleAuthToggle}
+                  variant={isGuest ? "default" : "destructive"}
+                  onClick={() => onLogout?.()}
                 >
-                  {isLoggedIn ? (
+                  {isGuest ? (
                     <>
-                      <IconLogout className="size-4" />
-                      <span>Logout</span>
+                      <IconLogin className="size-4" />
+                      <span>Masuk / Daftar Akun</span>
                     </>
                   ) : (
                     <>
-                      <IconLogin className="size-4" />
-                      <span>Login</span>
+                      <IconLogout className="size-4" />
+                      <span>Logout</span>
                     </>
                   )}
                 </DropdownMenuItem>

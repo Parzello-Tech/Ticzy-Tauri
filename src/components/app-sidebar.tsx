@@ -16,6 +16,7 @@ import { useTheme } from "next-themes"
 import { toast } from "sonner"
 
 import type { TiczyTab } from "@/components/nav-main"
+import type { AuthUser } from "@/components/ticzy/auth-view"
 import { BookIcon } from "@/components/ticzy/book-icon"
 import { Button } from "@/components/ui/button"
 import {
@@ -49,6 +50,8 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   books?: AccountBook[]
   selectedAccount?: AccountId
   onSelectAccount?: (account: AccountId) => void
+  authUser?: AuthUser | null
+  onLogout?: () => void
 }
 
 export function AppSidebar({
@@ -60,6 +63,8 @@ export function AppSidebar({
   books = ACCOUNTS,
   selectedAccount = DEFAULT_BOOK_ID,
   onSelectAccount,
+  authUser,
+  onLogout,
   ...props
 }: AppSidebarProps) {
   const { resolvedTheme, setTheme } = useTheme()
@@ -207,10 +212,10 @@ export function AppSidebar({
         {/* User Info */}
         <div className="flex flex-col px-1">
           <span className="text-sm font-bold tracking-wide text-foreground uppercase">
-            MUHAMMAD KHOLIS
+            {authUser?.name ?? "Tamu (Guest)"}
           </span>
           <span className="text-xs text-muted-foreground">
-            parzivalxdd@gmail.com
+            {authUser?.email ?? "Mode Lokal"}
           </span>
         </div>
       </SidebarHeader>
@@ -338,12 +343,15 @@ export function AppSidebar({
       <SidebarFooter className="p-3 pt-1">
         <Button
           type="button"
-          variant="destructive"
-          onClick={() => toast.info("Sesi keluar (demo).")}
+          variant={authUser?.isGuest ? "outline" : "destructive"}
+          onClick={() => {
+            setOpenMobile(false)
+            onLogout?.()
+          }}
           className="h-10 w-full rounded-full font-semibold"
         >
           <IconLogout className="size-4" />
-          <span>Keluar</span>
+          <span>{authUser?.isGuest ? "Masuk / Daftar Akun" : "Keluar"}</span>
         </Button>
       </SidebarFooter>
     </Sidebar>

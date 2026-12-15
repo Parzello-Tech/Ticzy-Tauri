@@ -15,6 +15,7 @@ import { AppSidebar } from "@/components/app-sidebar"
 import type { TiczyTab } from "@/components/nav-main"
 import { SiteHeader } from "@/components/site-header"
 import { AddTransactionDrawer } from "@/components/ticzy/add-transaction-drawer"
+import { AuthView, type AuthUser } from "@/components/ticzy/auth-view"
 import { BalanceHeroCard } from "@/components/ticzy/balance-hero-card"
 import { CategoryDetailView } from "@/components/ticzy/category-detail-view"
 import { CategoryView } from "@/components/ticzy/category-view"
@@ -26,6 +27,7 @@ import {
 import { ManageBooksView } from "@/components/ticzy/manage-books-view"
 import { MobileBottomNav } from "@/components/ticzy/mobile-bottom-nav"
 import { MonthlyCashflowChart } from "@/components/ticzy/monthly-cashflow-chart"
+import { OnboardingView } from "@/components/ticzy/onboarding-view"
 import { PeriodFilter } from "@/components/ticzy/period-filter"
 import { SettingsView } from "@/components/ticzy/settings-view"
 import { TransactionDetailView } from "@/components/ticzy/transaction-detail-view"
@@ -69,8 +71,36 @@ import {
   type BackupTransactionItem,
 } from "@/data/ticzy-data"
 
+const ONBOARDING_STORAGE_KEY = "ticzy_onboarding_done"
+const AUTH_SESSION_STORAGE_KEY = "ticzy_auth_session"
+
+function readInitialOnboardingDone(): boolean {
+  try {
+    return localStorage.getItem(ONBOARDING_STORAGE_KEY) === "1"
+  } catch {
+    return false
+  }
+}
+
+function readInitialAuthUser(): AuthUser | null {
+  try {
+    const raw = localStorage.getItem(AUTH_SESSION_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as AuthUser
+    return parsed && typeof parsed.id === "string" ? parsed : null
+  } catch {
+    return null
+  }
+}
+
 export function App() {
   const { theme, setTheme } = useTheme()
+  const [onboardingDone, setOnboardingDone] = React.useState<boolean>(
+    readInitialOnboardingDone
+  )
+  const [authUser, setAuthUser] = React.useState<AuthUser | null>(
+    readInitialAuthUser
+  )
   const [activeTab, setActiveTab] = React.useState<TiczyTab>("beranda")
   const [books, setBooks] = React.useState<AccountBook[]>(ACCOUNTS)
   const [selectedAccount, setSelectedAccount] =
@@ -471,6 +501,61 @@ export function App() {
     setImportExportOpen(false)
   }
 
+  const handleCompleteOnboarding = () => {
+    try {
+      localStorage.setItem(ONBOARDING_STORAGE_KEY, "1")
+    } catch {
+      // ignore storage errors
+    }
+    setOnboardingDone(true)
+  }
+
+  const handleLoginSuccess = (user: AuthUser) => {
+    try {
+      localStorage.setItem(AUTH_SESSION_STORAGE_KEY, JSON.stringify(user))
+    } catch {
+      // ignore storage errors
+    }
+    setAuthUser(user)
+  }
+
+  const handleLogout = () => {
+    try {
+      localStorage.removeItem(AUTH_SESSION_STORAGE_KEY)
+    } catch {
+      // ignore storage errors
+    }
+    setAuthUser(null)
+    setActiveTab("beranda")
+    setDetailTitle(null)
+    setSelectedCategoryDetail(null)
+    setSettingsOpen(false)
+    setBooksOpen(false)
+    setImportExportOpen(false)
+    toast.info("Berhasil keluar dari sesi.")
+  }
+
+  if (!onboardingDone) {
+    return (
+      <TooltipProvider>
+        <OnboardingView onComplete={handleCompleteOnboarding} />
+        <Toaster position="top-center" />
+      </TooltipProvider>
+    )
+  }
+
+  if (!authUser) {
+    return (
+      <TooltipProvider>
+        <AuthView
+          onLoginSuccess={handleLoginSuccess}
+          onReplayOnboarding={() => setOnboardingDone(false)}
+        />
+        <Toaster position="top-center" />
+      </TooltipProvider>
+    )
+  }
+
   return (
     <TooltipProvider>
       <SidebarProvider
@@ -507,9 +592,15 @@ export function App() {
           books={books}
           selectedAccount={selectedAccount}
           onSelectAccount={setSelectedAccount}
+          authUser={authUser}
+          onLogout={handleLogout}
         />
         <SidebarInset>
-          <SiteHeader onOpenProfile={() => handleSelectTab("profil")} />
+          <SiteHeader
+            authUser={authUser}
+            onLogout={handleLogout}
+            onOpenProfile={() => handleSelectTab("profil")}
+          />
 
           <div className="flex flex-1 flex-col pb-20 md:pb-6">
             <div className="mx-auto w-full max-w-6xl px-4 py-4 lg:px-6">
