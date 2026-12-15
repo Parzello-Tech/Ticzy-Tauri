@@ -17,6 +17,7 @@ import type { TiczyTab } from "@/components/nav-main"
 import { SiteHeader } from "@/components/site-header"
 import { AddTransactionDrawer } from "@/components/ticzy/add-transaction-drawer"
 import { BalanceHeroCard } from "@/components/ticzy/balance-hero-card"
+import { CategoryView } from "@/components/ticzy/category-view"
 import { MobileBottomNav } from "@/components/ticzy/mobile-bottom-nav"
 import { MonthlyCashflowChart } from "@/components/ticzy/monthly-cashflow-chart"
 import { PeriodFilter } from "@/components/ticzy/period-filter"
@@ -25,14 +26,12 @@ import {
   TransactionHistory,
   type TypeFilter,
 } from "@/components/ticzy/transaction-history"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {
-  ACCOUNTS,
   formatRupiah,
   INITIAL_TRANSACTIONS,
   TODAY_ISO,
@@ -84,16 +83,6 @@ export function App() {
       },
       { totalIncome: 0, totalExpense: 0 }
     )
-  }, [periodTransactions])
-
-  const categoryTotals = React.useMemo(() => {
-    const map = new Map<string, number>()
-    for (const tx of periodTransactions) {
-      if (tx.type === "expense") {
-        map.set(tx.category, (map.get(tx.category) ?? 0) + tx.amount)
-      }
-    }
-    return Array.from(map.entries()).sort((a, b) => b[1] - a[1])
   }, [periodTransactions])
 
   const handleAddTransaction = (newTx: TiczyTransaction) => {
@@ -221,7 +210,7 @@ export function App() {
 
           <div className="flex flex-1 flex-col pb-20 md:pb-6">
             <div className="mx-auto w-full max-w-6xl px-4 py-4 lg:px-6">
-              {activeTab === "beranda" && detailTitle ? (
+              {detailTitle ? (
                 <TransactionDetailView
                   title={detailTitle}
                   transactions={transactions.filter(
@@ -232,7 +221,7 @@ export function App() {
                   onDelete={handleDeleteTransaction}
                   onChangeCategoryAll={handleChangeCategoryAll}
                 />
-              ) : activeTab === "beranda" && (
+              ) : activeTab === "beranda" ? (
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
                   {/* Left Column: Balance + Cashflow Chart (sticky on desktop) */}
                   <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:col-span-5">
@@ -270,40 +259,17 @@ export function App() {
                     />
                   </div>
                 </div>
-              )}
-
-              {activeTab === "kategori" && (
-                <section className="mx-auto flex max-w-3xl flex-col gap-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="h-3.5 w-1 rounded-full bg-foreground" />
-                      <h2 className="text-xs font-bold tracking-[0.14em] uppercase">
-                        RINGKASAN KATEGORI
-                      </h2>
-                    </div>
-                    <Badge variant="outline" className="rounded-full">
-                      {ACCOUNTS.find((a) => a.id === selectedAccount)?.label}
-                    </Badge>
-                  </div>
-
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {categoryTotals.map(([cat, total]) => (
-                      <Card key={cat} className="rounded-xl">
-                        <CardContent className="flex items-center justify-between p-3.5">
-                          <span className="text-sm font-semibold capitalize">
-                            {cat}
-                          </span>
-                          <span className="text-sm font-bold tabular-nums">
-                            {formatRupiah(-total)}
-                          </span>
-                        </CardContent>
-                      </Card>
-                    ))}
-                  </div>
-                </section>
-              )}
-
-              {activeTab === "insight" && (
+              ) : activeTab === "kategori" ? (
+                <CategoryView
+                  transactions={periodTransactions}
+                  selectedAccount={selectedAccount}
+                  selectedPeriod={selectedPeriod}
+                  onSelectPeriod={setSelectedPeriod}
+                  onSelectTitle={setDetailTitle}
+                  onEdit={openEditDrawer}
+                  onDelete={handleDeleteTransaction}
+                />
+              ) : activeTab === "insight" ? (
                 <section className="mx-auto flex max-w-4xl flex-col gap-4">
                   <div className="flex items-center gap-2">
                     <span className="h-3.5 w-1 rounded-full bg-foreground" />
@@ -332,9 +298,7 @@ export function App() {
 
                   <ChartAreaInteractive />
                 </section>
-              )}
-
-              {activeTab === "profil" && (
+              ) : (
                 <section className="mx-auto flex max-w-2xl flex-col gap-4">
                   <div className="flex items-center gap-2">
                     <span className="h-3.5 w-1 rounded-full bg-foreground" />
