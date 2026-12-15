@@ -68,6 +68,7 @@ export type CategoryKey =
   | "electronics_technology"
   | "clothing_accessories"
   | "sports"
+  | "movie_film"
   | "salary"
   | "other"
 
@@ -87,6 +88,7 @@ export const CATEGORY_LABELS: Record<CategoryKey, string> = {
   electronics_technology: "Elektronik & Teknologi",
   clothing_accessories: "Pakaian & Aksesori",
   sports: "Olahraga",
+  movie_film: "Movie/Film",
   salary: "Gaji",
   other: "Lainnya",
 }
@@ -107,6 +109,7 @@ export const CATEGORY_BAR_COLORS: Record<CategoryKey, string> = {
   electronics_technology: "bg-indigo-600",
   clothing_accessories: "bg-fuchsia-500",
   sports: "bg-gray-500",
+  movie_film: "bg-rose-500",
   salary: "bg-emerald-600",
   other: "bg-slate-400",
 }

@@ -120,6 +120,7 @@ async function initSchemaAndSeed(db: Database): Promise<void> {
         'electronics_technology',
         'clothing_accessories',
         'sports',
+        'movie_film',
         'salary',
         'other'
       )),
@@ -135,11 +136,15 @@ async function initSchemaAndSeed(db: Database): Promise<void> {
     "CREATE INDEX IF NOT EXISTS idx_transactions_user_deleted ON transactions(user_id, is_deleted);"
   )
 
-  // Ensure existing transactions table includes 'sports' in CHECK constraint
+  // Ensure existing transactions table includes 'sports' and 'movie_film' in CHECK constraint
   const tableDef = await db.select<{ sql: string }[]>(
     "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'transactions';"
   )
-  if (tableDef[0]?.sql && !tableDef[0].sql.includes("'sports'")) {
+  if (
+    tableDef[0]?.sql &&
+    (!tableDef[0].sql.includes("'sports'") ||
+      !tableDef[0].sql.includes("'movie_film'"))
+  ) {
     await db.execute("PRAGMA foreign_keys = OFF;")
     await db.execute(`
       CREATE TABLE transactions_migrated (
@@ -158,7 +163,7 @@ async function initSchemaAndSeed(db: Database): Promise<void> {
           'utilities_bills', 'subscription_entertainment', 'personal_care_beauty',
           'vape_smoking', 'shopping_misc', 'educational_professional',
           'loans_transfers', 'gift_social', 'electronics_technology',
-          'clothing_accessories', 'sports', 'salary', 'other'
+          'clothing_accessories', 'sports', 'movie_film', 'salary', 'other'
         )),
         FOREIGN KEY (user_id) REFERENCES users(id),
         FOREIGN KEY (book_id) REFERENCES books(id)

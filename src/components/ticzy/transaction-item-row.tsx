@@ -12,6 +12,7 @@ import {
   IconDotsVertical,
   IconGift,
   IconHeadphones,
+  IconMovie,
   IconPencil,
   IconSchool,
   IconScissors,
@@ -114,6 +115,11 @@ export function getCategoryVisual(category: CategoryKey) {
       return {
         icon: <IconBarbell className="size-4" />,
         bg: "bg-gray-500/15 text-gray-700 dark:text-gray-300",
+      }
+    case "movie_film":
+      return {
+        icon: <IconMovie className="size-4" />,
+        bg: "bg-rose-500/15 text-rose-700 dark:text-rose-300",
       }
     case "salary":
       return {

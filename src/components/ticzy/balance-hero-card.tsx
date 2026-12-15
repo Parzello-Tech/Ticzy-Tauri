@@ -8,8 +8,9 @@ import {
   IconSettings,
   IconTrendingDown,
   IconTrendingUp,
-  IconWallet,
 } from "@tabler/icons-react"
+
+import { BookIcon } from "@/components/ticzy/book-icon"
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -49,8 +50,8 @@ export function BalanceHeroCard({
 
   const balance = totalIncome - totalExpense
   const isDeficit = balance < 0
-  const currentAccountLabel =
-    books.find((a) => a.id === selectedAccount)?.label ?? "PRIBADI"
+  const currentAccount = books.find((a) => a.id === selectedAccount) ?? books[0]
+  const currentAccountLabel = currentAccount?.label ?? "PRIBADI"
 
   return (
     <Card className="gap-0 rounded-2xl border-0 bg-primary py-0 text-primary-foreground shadow-sm">
@@ -67,17 +68,29 @@ export function BalanceHeroCard({
                 />
               }
             >
-              <IconWallet className="size-3.5" />
+              <span
+                className="flex size-4 shrink-0 items-center justify-center rounded-full text-white"
+                style={{ backgroundColor: currentAccount?.color ?? "#1E88E5" }}
+              >
+                <BookIcon icon={currentAccount?.icon ?? "wallet"} className="size-2.5" />
+              </span>
               <span>{currentAccountLabel}</span>
               <IconChevronDown className="size-3 opacity-80" />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
+            <DropdownMenuContent align="start" className="min-w-44">
               {books.map((acc) => (
                 <DropdownMenuItem
                   key={acc.id}
                   onClick={() => onSelectAccount(acc.id)}
+                  className="flex items-center gap-2.5"
                 >
-                  {acc.label}
+                  <span
+                    className="flex size-6 shrink-0 items-center justify-center rounded-full text-white"
+                    style={{ backgroundColor: acc.color ?? "#1E88E5" }}
+                  >
+                    <BookIcon icon={acc.icon} className="size-3.5" />
+                  </span>
+                  <span className="truncate font-medium">{acc.label}</span>
                 </DropdownMenuItem>
               ))}
               {onOpenManageBooks && (

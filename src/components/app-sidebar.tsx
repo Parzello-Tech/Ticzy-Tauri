@@ -174,13 +174,20 @@ export function AppSidebar({
               <IconSelector className="size-3.5" />
             </div>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-48">
+          <DropdownMenuContent align="start" className="w-52">
             {books.map((acc) => (
               <DropdownMenuItem
                 key={acc.id}
                 onClick={() => onSelectAccount?.(acc.id)}
+                className="flex items-center gap-2.5"
               >
-                {acc.label.charAt(0) + acc.label.slice(1).toLowerCase()}
+                <span
+                  className="flex size-6 shrink-0 items-center justify-center rounded-full text-white"
+                  style={{ backgroundColor: acc.color ?? "#1E88E5" }}
+                >
+                  <BookIcon icon={acc.icon} className="size-3.5" />
+                </span>
+                <span className="truncate font-medium">{acc.label}</span>
               </DropdownMenuItem>
             ))}
             <DropdownMenuSeparator />
