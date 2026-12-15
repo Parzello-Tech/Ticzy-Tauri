@@ -16,6 +16,7 @@ import { AddTransactionDrawer } from "@/components/ticzy/add-transaction-drawer"
 import { BalanceHeroCard } from "@/components/ticzy/balance-hero-card"
 import { CategoryView } from "@/components/ticzy/category-view"
 import { FinancialRecapView } from "@/components/ticzy/financial-recap-view"
+import { ManageBooksView } from "@/components/ticzy/manage-books-view"
 import { MobileBottomNav } from "@/components/ticzy/mobile-bottom-nav"
 import { MonthlyCashflowChart } from "@/components/ticzy/monthly-cashflow-chart"
 import { PeriodFilter } from "@/components/ticzy/period-filter"
@@ -31,8 +32,10 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import {
+  ACCOUNTS,
   INITIAL_TRANSACTIONS,
   TODAY_ISO,
+  type AccountBook,
   type AccountId,
   type CategoryKey,
   type PeriodId,
@@ -42,6 +45,7 @@ import {
 export function App() {
   const { theme, setTheme } = useTheme()
   const [activeTab, setActiveTab] = React.useState<TiczyTab>("beranda")
+  const [books, setBooks] = React.useState<AccountBook[]>(ACCOUNTS)
   const [selectedAccount, setSelectedAccount] =
     React.useState<AccountId>("pribadi")
   const [selectedPeriod, setSelectedPeriod] =
@@ -54,6 +58,7 @@ export function App() {
     React.useState<TiczyTransaction | null>(null)
   const [detailTitle, setDetailTitle] = React.useState<string | null>(null)
   const [settingsOpen, setSettingsOpen] = React.useState(false)
+  const [booksOpen, setBooksOpen] = React.useState(false)
 
   const periodTransactions = React.useMemo(() => {
     return transactions.filter((tx) => {
@@ -179,10 +184,38 @@ export function App() {
     setDrawerOpen(true)
   }
 
+  const handleAddBook = (label: string) => {
+    const id = `${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now()}`
+    const newBook: AccountBook = { id, label: label.toUpperCase() }
+    setBooks((prev) => [...prev, newBook])
+    toast.success(`Buku "${label}" berhasil ditambahkan.`)
+  }
+
+  const handleRenameBook = (id: AccountId, label: string) => {
+    setBooks((prev) =>
+      prev.map((b) => (b.id === id ? { ...b, label: label.toUpperCase() } : b))
+    )
+    toast.success(`Nama buku diubah menjadi "${label}".`)
+  }
+
+  const handleDeleteBook = (id: AccountId) => {
+    if (books.length <= 1) return
+    const target = books.find((b) => b.id === id)
+    const remaining = books.filter((b) => b.id !== id)
+    setBooks(remaining)
+    if (selectedAccount === id) {
+      setSelectedAccount(remaining[0].id)
+    }
+    toast.success(
+      `Buku "${target ? target.label : id}" dihapus.`
+    )
+  }
+
   const handleSelectTab = (tab: TiczyTab) => {
     setActiveTab(tab)
     setDetailTitle(null)
     setSettingsOpen(false)
+    setBooksOpen(false)
   }
 
   return (
@@ -201,9 +234,16 @@ export function App() {
           onSelectTab={handleSelectTab}
           onOpenSettings={() => {
             setDetailTitle(null)
+            setBooksOpen(false)
             setSettingsOpen(true)
           }}
+          onOpenManageBooks={() => {
+            setDetailTitle(null)
+            setSettingsOpen(false)
+            setBooksOpen(true)
+          }}
           onAddTransaction={openAddDrawer}
+          books={books}
           selectedAccount={selectedAccount}
           onSelectAccount={setSelectedAccount}
           onExportJson={handleExportJson}
@@ -214,7 +254,18 @@ export function App() {
 
           <div className="flex flex-1 flex-col pb-20 md:pb-6">
             <div className="mx-auto w-full max-w-6xl px-4 py-4 lg:px-6">
-              {settingsOpen ? (
+              {booksOpen ? (
+                <ManageBooksView
+                  books={books}
+                  selectedAccount={selectedAccount}
+                  transactions={transactions}
+                  onSelectAccount={setSelectedAccount}
+                  onAddBook={handleAddBook}
+                  onRenameBook={handleRenameBook}
+                  onDeleteBook={handleDeleteBook}
+                  onBack={() => setBooksOpen(false)}
+                />
+              ) : settingsOpen ? (
                 <SettingsView onBack={() => setSettingsOpen(false)} />
               ) : detailTitle ? (
                 <TransactionDetailView
@@ -232,8 +283,14 @@ export function App() {
                   {/* Left Column: Balance + Cashflow Chart (sticky on desktop) */}
                   <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:col-span-5">
                     <BalanceHeroCard
+                      books={books}
                       selectedAccount={selectedAccount}
                       onSelectAccount={setSelectedAccount}
+                      onOpenManageBooks={() => {
+                        setDetailTitle(null)
+                        setSettingsOpen(false)
+                        setBooksOpen(true)
+                      }}
                       totalIncome={totalIncome}
                       totalExpense={totalExpense}
                     />

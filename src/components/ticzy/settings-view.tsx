@@ -13,16 +13,9 @@ import {
 import { useTheme } from "next-themes"
 import { toast } from "sonner"
 
+import { ResponsiveDialog } from "@/components/ticzy/responsive-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import {
-  Drawer,
-  DrawerContent,
-  DrawerDescription,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerTitle,
-} from "@/components/ui/drawer"
 
 const ACCENT_COLORS = [
   { id: "teal", hex: "#005361", fg: "#FFFFFF", isLight: false, label: "Teal (Default)" },
@@ -302,42 +295,36 @@ export function SettingsView({ onBack }: SettingsViewProps) {
         </Card>
       </section>
 
-      {/* About Drawer */}
-      <Drawer open={aboutOpen} onOpenChange={setAboutOpen}>
-        <DrawerContent className="pb-4">
-          <div className="mx-auto w-full max-w-md px-4">
-            <DrawerHeader className="px-0 text-center">
-              <DrawerTitle className="text-base font-bold tracking-[0.16em] uppercase">
-                TENTANG TICZY
-              </DrawerTitle>
-              <DrawerDescription>Versi 1.3.1</DrawerDescription>
-            </DrawerHeader>
-
-            <div className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-muted/40 p-4 text-sm leading-relaxed text-foreground">
-              <p>
-                <strong>TICZY</strong> adalah aplikasi pencatat keuangan pribadi
-                yang dirancang untuk membantu memantau pemasukan, pengeluaran,
-                kategori, dan rekap arus kas harian maupun bulanan secara cepat
-                dan ringkas.
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Dikembangkan oleh Parzello • Data transaksi tersimpan secara
-                lokal dan mendukung ekspor/impor JSON.
-              </p>
-            </div>
-
-            <DrawerFooter className="px-0 pt-4">
-              <Button
-                type="button"
-                onClick={() => setAboutOpen(false)}
-                className="h-10 w-full rounded-full font-semibold"
-              >
-                Tutup
-              </Button>
-            </DrawerFooter>
-          </div>
-        </DrawerContent>
-      </Drawer>
+      {/* About Dialog (Modal on Desktop, Bottom Drawer on Mobile) */}
+      <ResponsiveDialog
+        open={aboutOpen}
+        onOpenChange={setAboutOpen}
+        headerCentered
+        title="TENTANG TICZY"
+        titleClassName="text-center text-base font-bold tracking-[0.16em] uppercase"
+        description="Versi 1.3.1"
+        footer={
+          <Button
+            type="button"
+            onClick={() => setAboutOpen(false)}
+            className="h-10 w-full rounded-full font-semibold"
+          >
+            Tutup
+          </Button>
+        }
+      >
+        <div className="flex flex-col gap-3 rounded-2xl border border-border/80 bg-muted/40 p-4 text-sm leading-relaxed text-foreground">
+          <p>
+            <strong>TICZY</strong> adalah aplikasi pencatat keuangan pribadi yang
+            dirancang untuk membantu memantau pemasukan, pengeluaran, kategori,
+            dan rekap arus kas harian maupun bulanan secara cepat dan ringkas.
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Dikembangkan oleh Parzello • Data transaksi tersimpan secara lokal
+            dan mendukung ekspor/impor JSON.
+          </p>
+        </div>
+      </ResponsiveDialog>
     </div>
   )
 }

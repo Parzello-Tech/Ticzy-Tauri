@@ -1,4 +1,8 @@
-export type AccountId = "pribadi" | "bisnis" | "tabungan"
+export type AccountId = string
+export interface AccountBook {
+  id: AccountId
+  label: string
+}
 export type PeriodId =
   | "hari-ini"
   | "sep-26"
@@ -33,7 +37,7 @@ export interface TiczyTransaction {
   synced: boolean
 }
 
-export const ACCOUNTS: { id: AccountId; label: string }[] = [
+export const ACCOUNTS: AccountBook[] = [
   { id: "pribadi", label: "PRIBADI" },
   { id: "bisnis", label: "BISNIS" },
   { id: "tabungan", label: "TABUNGAN" },

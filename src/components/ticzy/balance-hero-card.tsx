@@ -5,6 +5,7 @@ import {
   IconChevronDown,
   IconEye,
   IconEyeOff,
+  IconSettings,
   IconTrendingDown,
   IconTrendingUp,
   IconWallet,
@@ -17,24 +18,30 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
   ACCOUNTS,
   formatRupiah,
+  type AccountBook,
   type AccountId,
 } from "@/data/ticzy-data"
 
 interface BalanceHeroCardProps {
+  books?: AccountBook[]
   selectedAccount: AccountId
   onSelectAccount: (account: AccountId) => void
+  onOpenManageBooks?: () => void
   totalIncome: number
   totalExpense: number
 }
 
 export function BalanceHeroCard({
+  books = ACCOUNTS,
   selectedAccount,
   onSelectAccount,
+  onOpenManageBooks,
   totalIncome,
   totalExpense,
 }: BalanceHeroCardProps) {
@@ -43,7 +50,7 @@ export function BalanceHeroCard({
   const balance = totalIncome - totalExpense
   const isDeficit = balance < 0
   const currentAccountLabel =
-    ACCOUNTS.find((a) => a.id === selectedAccount)?.label ?? "PRIBADI"
+    books.find((a) => a.id === selectedAccount)?.label ?? "PRIBADI"
 
   return (
     <Card className="gap-0 rounded-2xl border-0 bg-primary py-0 text-primary-foreground shadow-sm">
@@ -65,7 +72,7 @@ export function BalanceHeroCard({
               <IconChevronDown className="size-3 opacity-80" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start">
-              {ACCOUNTS.map((acc) => (
+              {books.map((acc) => (
                 <DropdownMenuItem
                   key={acc.id}
                   onClick={() => onSelectAccount(acc.id)}
@@ -73,6 +80,18 @@ export function BalanceHeroCard({
                   {acc.label}
                 </DropdownMenuItem>
               ))}
+              {onOpenManageBooks && (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    onClick={onOpenManageBooks}
+                    className="font-semibold text-foreground"
+                  >
+                    <IconSettings className="size-4" />
+                    <span>Kelola Buku</span>
+                  </DropdownMenuItem>
+                </>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
 

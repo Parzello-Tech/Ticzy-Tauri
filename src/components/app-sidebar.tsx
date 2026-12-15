@@ -1,6 +1,5 @@
 import * as React from "react"
 import {
-  IconBell,
   IconChevronRight,
   IconDownload,
   IconHome,
@@ -25,6 +24,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -34,13 +34,15 @@ import {
   SidebarHeader,
   useSidebar,
 } from "@/components/ui/sidebar"
-import { ACCOUNTS, type AccountId } from "@/data/ticzy-data"
+import { ACCOUNTS, type AccountBook, type AccountId } from "@/data/ticzy-data"
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   activeTab?: TiczyTab
   onSelectTab?: (tab: TiczyTab) => void
   onOpenSettings?: () => void
+  onOpenManageBooks?: () => void
   onAddTransaction?: () => void
+  books?: AccountBook[]
   selectedAccount?: AccountId
   onSelectAccount?: (account: AccountId) => void
   onExportJson?: () => void
@@ -51,6 +53,8 @@ export function AppSidebar({
   activeTab = "beranda",
   onSelectTab,
   onOpenSettings,
+  onOpenManageBooks,
+  books = ACCOUNTS,
   selectedAccount = "pribadi",
   onSelectAccount,
   onExportJson,
@@ -63,7 +67,7 @@ export function AppSidebar({
   const fileInputRef = React.useRef<HTMLInputElement>(null)
 
   const currentAccount =
-    ACCOUNTS.find((a) => a.id === selectedAccount) ?? ACCOUNTS[0]
+    books.find((a) => a.id === selectedAccount) ?? books[0]
   const accountDisplayName =
     currentAccount.label.charAt(0) + currentAccount.label.slice(1).toLowerCase()
 
@@ -97,18 +101,6 @@ export function AppSidebar({
     icon: React.ReactNode
     onClick: () => void
   }[] = [
-    {
-      id: "sync",
-      label: "Status Sinkronisasi",
-      icon: <IconBell className="size-4" />,
-      onClick: () => toast.success("Semua data transaksi tersinkronisasi."),
-    },
-    {
-      id: "dompet",
-      label: "Dompet",
-      icon: <IconWallet className="size-4" />,
-      onClick: () => navigateTo("profil"),
-    },
     {
       id: "import",
       label: "Import JSON",
@@ -184,7 +176,7 @@ export function AppSidebar({
             </div>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start" className="w-48">
-            {ACCOUNTS.map((acc) => (
+            {books.map((acc) => (
               <DropdownMenuItem
                 key={acc.id}
                 onClick={() => onSelectAccount?.(acc.id)}
@@ -192,6 +184,17 @@ export function AppSidebar({
                 {acc.label.charAt(0) + acc.label.slice(1).toLowerCase()}
               </DropdownMenuItem>
             ))}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              onClick={() => {
+                onOpenManageBooks?.()
+                setOpenMobile(false)
+              }}
+              className="font-semibold text-foreground"
+            >
+              <IconSettings className="size-4" />
+              <span>Kelola Buku</span>
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
 
