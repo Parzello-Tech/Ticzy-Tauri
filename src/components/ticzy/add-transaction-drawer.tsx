@@ -1,7 +1,14 @@
 import * as React from "react"
-import { IconCalendar, IconFileText } from "@tabler/icons-react"
+import {
+  IconCalendar,
+  IconCheck,
+  IconChevronRight,
+  IconFileText,
+  IconSearch,
+} from "@tabler/icons-react"
 import { toast } from "sonner"
 
+import { ResponsiveDialog } from "@/components/ticzy/responsive-dialog"
 import { getCategoryVisual } from "@/components/ticzy/transaction-item-row"
 import { Button } from "@/components/ui/button"
 import {
@@ -48,6 +55,8 @@ export function AddTransactionDrawer({
 }: AddTransactionDrawerProps) {
   const [title, setTitle] = React.useState("")
   const [amountInput, setAmountInput] = React.useState("")
+  const [categoryPickerOpen, setCategoryPickerOpen] = React.useState(false)
+  const [categorySearch, setCategorySearch] = React.useState("")
   const [dateIso, setDateIso] = React.useState("2026-12-16")
   const [type, setType] = React.useState<TransactionType>("expense")
   const [category, setCategory] = React.useState<CategoryKey>("food_beverage")
@@ -148,7 +157,14 @@ export function AddTransactionDrawer({
   const { dateLabel } = formatTransactionDateMeta(dateIso)
 
   return (
-    <Drawer open={open} onOpenChange={onOpenChange}>
+    <>
+      <Drawer
+        open={open}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen && categoryPickerOpen) return
+          onOpenChange(nextOpen)
+        }}
+      >
       <DrawerContent className="pb-6">
         <div className="mx-auto w-full max-w-md px-4">
           <DrawerHeader className="px-0 pb-4 pt-2 text-center">
@@ -232,40 +248,32 @@ export function AddTransactionDrawer({
               </div>
 
               {/* Row 3: Kategori */}
-              <div className="flex items-start gap-3 px-4 py-3.5">
-                <div
-                  className={`mt-1 flex size-9 shrink-0 items-center justify-center rounded-full ${selectedVisual.bg}`}
-                >
-                  {selectedVisual.icon}
+              <button
+                type="button"
+                onClick={() => {
+                  setCategorySearch("")
+                  setCategoryPickerOpen(true)
+                }}
+                className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-accent/30"
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`flex size-9 shrink-0 items-center justify-center rounded-full ${selectedVisual.bg}`}
+                  >
+                    {selectedVisual.icon}
+                  </div>
+                  <span className="text-sm text-muted-foreground">
+                    Kategori
+                  </span>
                 </div>
 
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
-                  <span className="text-[10px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
-                    KATEGORI
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate text-sm font-semibold text-foreground">
+                    {selectedCategoryObj.label}
                   </span>
-                  <div className="flex flex-wrap items-center gap-1.5 max-h-28 overflow-y-auto pb-0.5">
-                    {categories.map((cat) => {
-                      const active = selectedCategoryObj.id === cat.id
-                      const catVisual = getCategoryVisual(cat.id)
-                      return (
-                        <button
-                          key={cat.id}
-                          type="button"
-                          onClick={() => setCategory(cat.id)}
-                          className={`flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-                            active
-                              ? "border-primary bg-primary text-primary-foreground"
-                              : "border-border bg-background text-foreground hover:bg-accent"
-                          }`}
-                        >
-                          {catVisual.icon}
-                          <span>{cat.label}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
+                  <IconChevronRight className="size-4 shrink-0 text-muted-foreground" />
                 </div>
-              </div>
+              </button>
             </div>
 
             {/* Nominal Section */}
@@ -299,6 +307,74 @@ export function AddTransactionDrawer({
           </form>
         </div>
       </DrawerContent>
-    </Drawer>
+      </Drawer>
+
+      {/* Category Picker Modal/Drawer */}
+      <ResponsiveDialog
+        open={categoryPickerOpen}
+        onOpenChange={setCategoryPickerOpen}
+        headerCentered
+        title="Pilih Kategori"
+        description={
+          type === "expense" ? "Kategori Pengeluaran" : "Kategori Pemasukan"
+        }
+      >
+        <div className="flex flex-col gap-3 pt-1">
+          {categories.length > 6 && (
+            <div className="relative">
+              <IconSearch className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={categorySearch}
+                onChange={(e) => setCategorySearch(e.target.value)}
+                placeholder="Cari kategori..."
+                className="h-10 rounded-full border-border/80 bg-background/60 pl-9 text-sm shadow-none"
+              />
+            </div>
+          )}
+
+          <div className="grid max-h-[55vh] grid-cols-1 gap-2 overflow-y-auto pr-0.5 sm:grid-cols-2">
+            {categories
+              .filter((cat) =>
+                cat.label
+                  .toLowerCase()
+                  .includes(categorySearch.trim().toLowerCase())
+              )
+              .map((cat) => {
+                const active = selectedCategoryObj.id === cat.id
+                const catVisual = getCategoryVisual(cat.id)
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => {
+                      setCategory(cat.id)
+                      setCategoryPickerOpen(false)
+                    }}
+                    className={`flex items-center justify-between gap-2.5 rounded-2xl border p-2.5 text-left transition-colors ${
+                      active
+                        ? "border-primary bg-primary/10 ring-1 ring-primary/30"
+                        : "border-border/80 bg-card hover:bg-accent/40"
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <div
+                        className={`flex size-9 shrink-0 items-center justify-center rounded-full ${catVisual.bg}`}
+                      >
+                        {catVisual.icon}
+                      </div>
+                      <span className="truncate text-xs font-semibold text-foreground">
+                        {cat.label}
+                      </span>
+                    </div>
+                    {active && (
+                      <IconCheck className="size-4 shrink-0 text-primary" />
+                    )}
+                  </button>
+                )
+              })}
+          </div>
+        </div>
+      </ResponsiveDialog>
+    </>
   )
 }
