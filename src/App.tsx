@@ -153,6 +153,34 @@ export function App() {
     )
   }
 
+  const handleExportJson = () => {
+    const blob = new Blob([JSON.stringify(transactions, null, 2)], {
+      type: "application/json",
+    })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = "ticzy-transactions.json"
+    link.click()
+    URL.revokeObjectURL(url)
+    toast.success("Data transaksi berhasil diekspor ke JSON.")
+  }
+
+  const handleImportJson = async (file: File) => {
+    try {
+      const text = await file.text()
+      const parsed = JSON.parse(text)
+      if (!Array.isArray(parsed)) {
+        toast.error("Format JSON tidak valid (harus berupa array transaksi).")
+        return
+      }
+      setTransactions(parsed as TiczyTransaction[])
+      toast.success(`${parsed.length} transaksi berhasil diimpor.`)
+    } catch {
+      toast.error("Gagal membaca file JSON.")
+    }
+  }
+
   const openAddDrawer = () => {
     setEditingTransaction(null)
     setDrawerOpen(true)
@@ -183,6 +211,10 @@ export function App() {
           activeTab={activeTab}
           onSelectTab={handleSelectTab}
           onAddTransaction={openAddDrawer}
+          selectedAccount={selectedAccount}
+          onSelectAccount={setSelectedAccount}
+          onExportJson={handleExportJson}
+          onImportJson={handleImportJson}
         />
         <SidebarInset>
           <SiteHeader />

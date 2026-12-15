@@ -1,107 +1,327 @@
 import * as React from "react"
+import {
+  IconBell,
+  IconChevronRight,
+  IconDownload,
+  IconHome,
+  IconLayoutGrid,
+  IconLogout,
+  IconSelector,
+  IconSettings,
+  IconShare,
+  IconSparkles,
+  IconSun,
+  IconTrash,
+  IconUpload,
+  IconUser,
+  IconWallet,
+} from "@tabler/icons-react"
+import { useTheme } from "next-themes"
+import { toast } from "sonner"
 
-import { NavMain, type TiczyTab } from "@/components/nav-main"
-import { NavSecondary } from "@/components/nav-secondary"
-import { NavUser } from "@/components/nav-user"
+import type { TiczyTab } from "@/components/nav-main"
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar"
-import {
-  IconHome,
-  IconLayoutGrid,
-  IconSparkles,
-  IconUser,
-  IconSettings,
-  IconHelp,
-  IconInnerShadowTop,
-} from "@tabler/icons-react"
-
-const data = {
-  user: {
-    name: "Pengguna Ticzy",
-    email: "pribadi@ticzy.app",
-    avatar: "/avatars/shadcn.jpg",
-  },
-  navMain: [
-    {
-      id: "beranda" as TiczyTab,
-      title: "Beranda",
-      icon: <IconHome />,
-    },
-    {
-      id: "kategori" as TiczyTab,
-      title: "Kategori",
-      icon: <IconLayoutGrid />,
-    },
-    {
-      id: "insight" as TiczyTab,
-      title: "Smart Insight",
-      icon: <IconSparkles />,
-    },
-    {
-      id: "profil" as TiczyTab,
-      title: "Profil",
-      icon: <IconUser />,
-    },
-  ],
-  navSecondary: [
-    {
-      title: "Pengaturan",
-      url: "#",
-      icon: <IconSettings />,
-    },
-    {
-      title: "Bantuan",
-      url: "#",
-      icon: <IconHelp />,
-    },
-  ],
-}
+import { ACCOUNTS, type AccountId } from "@/data/ticzy-data"
 
 interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   activeTab?: TiczyTab
   onSelectTab?: (tab: TiczyTab) => void
   onAddTransaction?: () => void
+  selectedAccount?: AccountId
+  onSelectAccount?: (account: AccountId) => void
+  onExportJson?: () => void
+  onImportJson?: (file: File) => void
 }
 
 export function AppSidebar({
   activeTab = "beranda",
   onSelectTab,
-  onAddTransaction,
+  selectedAccount = "pribadi",
+  onSelectAccount,
+  onExportJson,
+  onImportJson,
   ...props
 }: AppSidebarProps) {
+  const { resolvedTheme, setTheme } = useTheme()
+  const { setOpenMobile } = useSidebar()
+  const isDark = resolvedTheme === "dark"
+  const fileInputRef = React.useRef<HTMLInputElement>(null)
+
+  const currentAccount =
+    ACCOUNTS.find((a) => a.id === selectedAccount) ?? ACCOUNTS[0]
+  const accountDisplayName =
+    currentAccount.label.charAt(0) + currentAccount.label.slice(1).toLowerCase()
+
+  const navigateTo = (tab: TiczyTab) => {
+    onSelectTab?.(tab)
+    setOpenMobile(false)
+  }
+
+  const pageItems: {
+    id: TiczyTab
+    label: string
+    icon: React.ReactNode
+  }[] = [
+    { id: "beranda", label: "Beranda", icon: <IconHome className="size-4" /> },
+    {
+      id: "kategori",
+      label: "Kategori",
+      icon: <IconLayoutGrid className="size-4" />,
+    },
+    {
+      id: "insight",
+      label: "Smart Insight",
+      icon: <IconSparkles className="size-4" />,
+    },
+    { id: "profil", label: "Profil", icon: <IconUser className="size-4" /> },
+  ]
+
+  const menuItems: {
+    id: string
+    label: string
+    icon: React.ReactNode
+    onClick: () => void
+  }[] = [
+    {
+      id: "sync",
+      label: "Status Sinkronisasi",
+      icon: <IconBell className="size-4" />,
+      onClick: () => toast.success("Semua data transaksi tersinkronisasi."),
+    },
+    {
+      id: "dompet",
+      label: "Dompet",
+      icon: <IconWallet className="size-4" />,
+      onClick: () => navigateTo("profil"),
+    },
+    {
+      id: "import",
+      label: "Import JSON",
+      icon: <IconDownload className="size-4" />,
+      onClick: () => fileInputRef.current?.click(),
+    },
+    {
+      id: "export",
+      label: "Export JSON",
+      icon: <IconUpload className="size-4" />,
+      onClick: () => onExportJson?.(),
+    },
+    {
+      id: "share",
+      label: "Bagikan Keuangan",
+      icon: <IconShare className="size-4" />,
+      onClick: () => {
+        navigator.clipboard?.writeText(
+          `Ringkasan Keuangan TICZY (${accountDisplayName})`
+        )
+        toast.success("Ringkasan keuangan disalin ke clipboard.")
+      },
+    },
+    {
+      id: "trash",
+      label: "Tempat Sampah",
+      icon: <IconTrash className="size-4" />,
+      onClick: () =>
+        toast.info(
+          "Gunakan tombol Urungkan pada notifikasi saat menghapus item."
+        ),
+    },
+    {
+      id: "pengaturan",
+      label: "Pengaturan",
+      icon: <IconSettings className="size-4" />,
+      onClick: () => navigateTo("profil"),
+    },
+  ]
+
   return (
     <Sidebar collapsible="offcanvas" {...props}>
-      <SidebarHeader>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              className="data-[slot=sidebar-menu-button]:p-1.5!"
-              render={<a href="#" onClick={(e) => { e.preventDefault(); onSelectTab?.("beranda") }} />}
-            >
-              <IconInnerShadowTop className="size-5! text-primary" />
-              <span className="text-base font-bold tracking-wider">TICZY</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+      <SidebarHeader className="gap-3 p-3 pb-2">
+        {/* BUKU AKTIF Card */}
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <button
+                type="button"
+                className="flex w-full items-center justify-between gap-2.5 rounded-2xl border border-border/80 bg-card p-2.5 text-left shadow-xs transition-colors hover:bg-accent/40"
+              />
+            }
+          >
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-sky-500 text-white">
+                <IconWallet className="size-4.5" />
+              </div>
+              <div className="flex flex-col">
+                <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                  BUKU AKTIF
+                </span>
+                <span className="text-sm font-bold leading-tight text-foreground">
+                  {accountDisplayName}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+              <IconSelector className="size-3.5" />
+            </div>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="w-48">
+            {ACCOUNTS.map((acc) => (
+              <DropdownMenuItem
+                key={acc.id}
+                onClick={() => onSelectAccount?.(acc.id)}
+              >
+                {acc.label.charAt(0) + acc.label.slice(1).toLowerCase()}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+
+        {/* User Info */}
+        <div className="flex flex-col px-1">
+          <span className="text-sm font-bold tracking-wide text-foreground uppercase">
+            MUHAMMAD KHOLIS
+          </span>
+          <span className="text-xs text-muted-foreground">
+            parzivalxdd@gmail.com
+          </span>
+        </div>
       </SidebarHeader>
-      <SidebarContent>
-        <NavMain
-          items={data.navMain}
-          activeTab={activeTab}
-          onSelectTab={onSelectTab}
-          onAddTransaction={onAddTransaction}
+
+      <SidebarContent className="flex flex-1 flex-col gap-3 overflow-y-auto px-3 pb-4">
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json,.json"
+          className="sr-only"
+          onChange={(e) => {
+            const file = e.target.files?.[0]
+            if (file) {
+              onImportJson?.(file)
+              e.target.value = ""
+            }
+          }}
         />
-        <NavSecondary items={data.navSecondary} className="mt-auto" />
+
+        {/* 4 Main Pages (matching floating bottom bar) */}
+        <div className="shrink-0 overflow-hidden rounded-2xl border border-border/80 bg-card divide-y divide-border/60">
+          {pageItems.map((item) => {
+            const active = activeTab === item.id
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => navigateTo(item.id)}
+                className={`flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors ${
+                  active
+                    ? "bg-primary/10 text-primary dark:bg-primary/20 dark:text-foreground"
+                    : "hover:bg-accent/40"
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`flex size-8 shrink-0 items-center justify-center rounded-full ${
+                      active
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-primary/15 text-primary dark:bg-primary/25 dark:text-primary-foreground"
+                    }`}
+                  >
+                    {item.icon}
+                  </div>
+                  <span className="text-[13px] font-semibold">{item.label}</span>
+                </div>
+
+                <IconChevronRight className="size-4 text-muted-foreground" />
+              </button>
+            )
+          })}
+        </div>
+
+        {/* Grouped Menu Card */}
+        <div className="shrink-0 overflow-hidden rounded-2xl border border-border/80 bg-card divide-y divide-border/60">
+          {menuItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={item.onClick}
+              className="flex w-full items-center justify-between gap-3 px-3 py-2.5 text-left transition-colors hover:bg-accent/40"
+            >
+              <div className="flex items-center gap-3">
+                <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  {item.icon}
+                </div>
+                <span className="text-[13px] font-medium text-foreground">
+                  {item.label}
+                </span>
+              </div>
+
+              <IconChevronRight className="size-4 text-muted-foreground" />
+            </button>
+          ))}
+
+          {/* Mode Gelap Switch Row */}
+          <div
+            role="switch"
+            aria-checked={isDark}
+            tabIndex={0}
+            onClick={() => setTheme(isDark ? "light" : "dark")}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault()
+                setTheme(isDark ? "light" : "dark")
+              }
+            }}
+            className="flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-accent/40"
+          >
+            <div className="flex items-center gap-3">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                <IconSun className="size-4" />
+              </div>
+              <span className="text-[13px] font-medium text-foreground">
+                Mode Gelap
+              </span>
+            </div>
+
+            <div
+              className={`relative flex h-6 w-11 items-center rounded-full border border-border transition-colors ${
+                isDark ? "bg-primary" : "bg-background"
+              }`}
+            >
+              <span
+                className={`size-4 rounded-full transition-transform ${
+                  isDark
+                    ? "translate-x-5.5 bg-primary-foreground"
+                    : "translate-x-1 bg-primary"
+                }`}
+              />
+            </div>
+          </div>
+        </div>
       </SidebarContent>
-      <SidebarFooter>
-        <NavUser user={data.user} />
+
+      <SidebarFooter className="p-3 pt-1">
+        <Button
+          type="button"
+          variant="destructive"
+          onClick={() => toast.info("Sesi keluar (demo).")}
+          className="h-10 w-full rounded-full font-semibold"
+        >
+          <IconLogout className="size-4" />
+          <span>Keluar</span>
+        </Button>
       </SidebarFooter>
     </Sidebar>
   )
