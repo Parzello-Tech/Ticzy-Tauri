@@ -11,40 +11,46 @@ import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
+import {
+  isSupabaseConfigured,
+  mapSupabaseUserToAuthUser,
+  supabase,
+  translateSupabaseAuthError,
+} from "@/lib/supabase"
 
 export interface AuthUser {
   id: string
   name: string
   email: string
   isGuest: boolean
+  providers?: string[]
 }
 
-interface StoredAccount {
-  id: string
-  name: string
-  email: string
-  password: string
-}
-
-const ACCOUNTS_STORAGE_KEY = "ticzy_registered_users"
-
-function loadStoredAccounts(): StoredAccount[] {
-  try {
-    const raw = localStorage.getItem(ACCOUNTS_STORAGE_KEY)
-    if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? (parsed as StoredAccount[]) : []
-  } catch {
-    return []
-  }
-}
-
-function saveStoredAccounts(accounts: StoredAccount[]): void {
-  try {
-    localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts))
-  } catch {
-    // ignore storage errors
-  }
+function GoogleIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.3 0 6.08-1.09 8.11-2.96l-3.88-3.05c-1.09.73-2.48 1.16-4.23 1.16-3.25 0-6.01-2.19-6.99-5.15H1.01v3.14C3.03 21.15 7.21 24 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.01 14c-.25-.73-.39-1.52-.39-2.33 0-.81.14-1.6.39-2.33V6.2H1.01C.37 7.47 0 8.9 0 10.42c0 1.52.37 2.95 1.01 4.22l4-3.14Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.03 2.85 1.01 7.01l4 3.14C5.99 6.94 8.75 4.75 12 4.75Z"
+      />
+    </svg>
+  )
 }
 
 interface AuthViewProps {
@@ -61,9 +67,13 @@ export function AuthView({
   const [email, setEmail] = React.useState("")
   const [password, setPassword] = React.useState("")
   const [showPassword, setShowPassword] = React.useState(false)
+  const [submitting, setSubmitting] = React.useState(false)
+  const [infoMessage, setInfoMessage] = React.useState<string | null>(null)
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (submitting) return
+
     const trimmedEmail = email.trim().toLowerCase()
     const trimmedPassword = password.trim()
 
@@ -75,70 +85,115 @@ export function AuthView({
       toast.error("Kata sandi minimal 6 karakter.")
       return
     }
+    if (!isSupabaseConfigured()) {
+      toast.error("Konfigurasi Supabase belum tersedia.")
+      return
+    }
 
-    const accounts = loadStoredAccounts()
+    setInfoMessage(null)
+    setSubmitting(true)
 
-    if (mode === "register") {
-      const trimmedName = name.trim()
-      if (!trimmedName) {
-        toast.error("Masukkan nama lengkap.")
+    try {
+      if (mode === "register") {
+        const trimmedName = name.trim()
+        if (!trimmedName) {
+          toast.error("Masukkan nama lengkap.")
+          return
+        }
+
+        const { data, error } = await supabase.auth.signUp({
+          email: trimmedEmail,
+          password: trimmedPassword,
+          options: {
+            data: {
+              full_name: trimmedName,
+            },
+          },
+        })
+
+        if (error) {
+          toast.error(translateSupabaseAuthError(error.message))
+          return
+        }
+
+        if (data.user && data.user.identities && data.user.identities.length === 0) {
+          toast.error(
+            "Email sudah terdaftar atau terhubung dengan Google. Silakan masuk dengan Google atau kata sandi Anda."
+          )
+          setMode("login")
+          return
+        }
+
+        if (data.session && data.user) {
+          const authUser = mapSupabaseUserToAuthUser(data.user)
+          toast.success(`Akun ${authUser.name} berhasil dibuat.`)
+          onLoginSuccess(authUser)
+          return
+        }
+
+        setInfoMessage(
+          "Pendaftaran berhasil! Silakan cek kotak masuk email Anda untuk konfirmasi sebelum masuk."
+        )
+        toast.success("Pendaftaran berhasil! Cek email Anda untuk konfirmasi.")
+        setMode("login")
         return
       }
-      if (accounts.some((acc) => acc.email.toLowerCase() === trimmedEmail)) {
-        toast.error("Email sudah terdaftar. Silakan masuk.")
-        return
-      }
-      const newAccount: StoredAccount = {
-        id:
-          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-            ? crypto.randomUUID()
-            : `usr-${Date.now()}`,
-        name: trimmedName,
+
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: trimmedEmail,
         password: trimmedPassword,
-      }
-      saveStoredAccounts([...accounts, newAccount])
-      toast.success(`Akun ${newAccount.name} berhasil dibuat.`)
-      onLoginSuccess({
-        id: newAccount.id,
-        name: newAccount.name,
-        email: newAccount.email,
-        isGuest: false,
       })
-      return
-    }
 
-    const matched = accounts.find(
-      (acc) => acc.email.toLowerCase() === trimmedEmail
-    )
-    if (matched) {
-      if (matched.password !== trimmedPassword) {
-        toast.error("Kata sandi tidak sesuai.")
+      if (error) {
+        toast.error(translateSupabaseAuthError(error.message))
         return
       }
-      toast.success(`Selamat datang kembali, ${matched.name}!`)
-      onLoginSuccess({
-        id: matched.id,
-        name: matched.name,
-        email: matched.email,
-        isGuest: false,
-      })
+
+      if (!data.user) {
+        toast.error("Gagal memuat data pengguna dari Supabase.")
+        return
+      }
+
+      const authUser = mapSupabaseUserToAuthUser(data.user)
+      toast.success(`Selamat datang kembali, ${authUser.name}!`)
+      onLoginSuccess(authUser)
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Terjadi kesalahan koneksi ke server."
+      toast.error(translateSupabaseAuthError(msg))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleGoogleLogin = async () => {
+    if (submitting) return
+    if (!isSupabaseConfigured()) {
+      toast.error("Konfigurasi Supabase belum tersedia.")
       return
     }
-
-    // Allow local quick sign-in if no account registered yet for this email
-    const derivedName = trimmedEmail.split("@")[0].toUpperCase()
-    const fallbackUser: AuthUser = {
-      id: "00000000-0000-4000-8000-000000000001",
-      name:
-        trimmedEmail === "parzivalxdd@gmail.com"
-          ? "MUHAMMAD KHOLIS"
-          : derivedName,
-      email: trimmedEmail,
-      isGuest: false,
+    setInfoMessage(null)
+    setSubmitting(true)
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          redirectTo: window.location.origin,
+          queryParams: {
+            prompt: "select_account",
+          },
+        },
+      })
+      if (error) {
+        toast.error(translateSupabaseAuthError(error.message))
+        setSubmitting(false)
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Gagal membuka login Google."
+      toast.error(translateSupabaseAuthError(msg))
+      setSubmitting(false)
     }
-    toast.success(`Berhasil masuk sebagai ${fallbackUser.name}.`)
-    onLoginSuccess(fallbackUser)
   }
 
   const handleGuestLogin = () => {
@@ -203,6 +258,11 @@ export function AuthView({
             </div>
 
             <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+              {infoMessage && (
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-700 dark:text-emerald-300">
+                  {infoMessage}
+                </div>
+              )}
               {mode === "register" && (
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-semibold text-foreground">
@@ -267,9 +327,12 @@ export function AuthView({
 
               <Button
                 type="submit"
+                disabled={submitting}
                 className="mt-1 h-11 w-full rounded-full font-semibold"
               >
-                {mode === "login" ? (
+                {submitting ? (
+                  <span>Memproses...</span>
+                ) : mode === "login" ? (
                   <>
                     <IconLogin className="size-4" />
                     <span>Masuk</span>
@@ -292,10 +355,23 @@ export function AuthView({
               <div className="h-px flex-1 bg-border" />
             </div>
 
+            {/* Sign in with Google */}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={submitting}
+              onClick={handleGoogleLogin}
+              className="h-11 w-full rounded-full font-semibold"
+            >
+              <GoogleIcon className="size-4" />
+              <span>Masuk dengan Google</span>
+            </Button>
+
             {/* Sign in as Guest */}
             <Button
               type="button"
               variant="outline"
+              disabled={submitting}
               onClick={handleGuestLogin}
               className="h-11 w-full rounded-full font-semibold"
             >

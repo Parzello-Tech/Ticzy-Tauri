@@ -528,6 +528,30 @@ export async function dbUpsertTransactions(
   await batchInsertTransactions(db, items)
 }
 
+export async function dbReplaceAllBooks(
+  books: AccountBook[],
+  userId: string = DEFAULT_USER_ID
+): Promise<void> {
+  if (!isTauriRuntime()) return
+  const db = await getDb()
+  await db.execute("DELETE FROM books;")
+  for (const book of books) {
+    await db.execute(
+      `INSERT INTO books (id, user_id, name, description, color, icon, is_default, is_deleted)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, 0);`,
+      [
+        book.id,
+        userId,
+        book.label,
+        book.description ?? null,
+        colorHexToInt(book.color),
+        book.icon ?? "wallet",
+        book.isDefault ? 1 : 0,
+      ]
+    )
+  }
+}
+
 export async function dbReplaceAllTransactions(
   items: TiczyTransaction[]
 ): Promise<void> {

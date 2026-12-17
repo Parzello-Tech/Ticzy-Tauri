@@ -9,6 +9,17 @@ import type { TiczyTab } from "@/components/nav-main"
 import { SiteHeader } from "@/components/site-header"
 import { AddTransactionDrawer } from "@/components/ticzy/add-transaction-drawer"
 import { AuthView, type AuthUser } from "@/components/ticzy/auth-view"
+import {
+  isSupabaseConfigured,
+  mapSupabaseUserToAuthUser,
+  supabase,
+} from "@/lib/supabase"
+import {
+  hasMeaningfulGuestData,
+  inspectCloudAccountStatus,
+  syncMergeGuestAndCloud,
+  syncUseCloudOnly,
+} from "@/lib/supabase-sync"
 import { BalanceHeroCard } from "@/components/ticzy/balance-hero-card"
 import { CategoryDetailView } from "@/components/ticzy/category-detail-view"
 import { CategoryView } from "@/components/ticzy/category-view"
@@ -23,6 +34,7 @@ import { MonthlyCashflowChart } from "@/components/ticzy/monthly-cashflow-chart"
 import { OnboardingView } from "@/components/ticzy/onboarding-view"
 import { PeriodFilter } from "@/components/ticzy/period-filter"
 import { ProfileView } from "@/components/ticzy/profile-view"
+import { ResponsiveDialog } from "@/components/ticzy/responsive-dialog"
 import { SettingsView } from "@/components/ticzy/settings-view"
 import { ShareFinanceView } from "@/components/ticzy/share-finance-view"
 import { SupabaseSyncView } from "@/components/ticzy/supabase-sync-view"
@@ -36,6 +48,8 @@ import {
   dbClearBookTransactions,
   dbDeleteBook,
   dbInsertTransaction,
+  dbReplaceAllBooks,
+  dbReplaceAllTransactions,
   dbRestoreTransactions,
   dbSoftDeleteTransactions,
   dbUpdateBook,
@@ -95,6 +109,11 @@ export function App() {
   const [authUser, setAuthUser] = React.useState<AuthUser | null>(
     readInitialAuthUser
   )
+  const [authChecking, setAuthChecking] = React.useState<boolean>(() => {
+    if (!isSupabaseConfigured()) return false
+    const initial = readInitialAuthUser()
+    return !initial?.isGuest
+  })
   const [activeTab, setActiveTab] = React.useState<TiczyTab>("beranda")
   const [books, setBooks] = React.useState<AccountBook[]>(ACCOUNTS)
   const [selectedAccount, setSelectedAccount] =
@@ -105,6 +124,80 @@ export function App() {
   const [transactions, setTransactions] =
     React.useState<TiczyTransaction[]>(INITIAL_TRANSACTIONS)
   const [dbReady, setDbReady] = React.useState(false)
+
+  React.useEffect(() => {
+    if (!isSupabaseConfigured()) return
+
+    let active = true
+    supabase.auth
+      .getSession()
+      .then(({ data: { session } }) => {
+        if (!active) return
+        if (session?.user) {
+          const mapped = mapSupabaseUserToAuthUser(session.user)
+          try {
+            localStorage.setItem(
+              AUTH_SESSION_STORAGE_KEY,
+              JSON.stringify(mapped)
+            )
+          } catch {
+            // ignore storage errors
+          }
+          setAuthUser(mapped)
+        } else {
+          setAuthUser((prev) => {
+            if (prev && !prev.isGuest) {
+              try {
+                localStorage.removeItem(AUTH_SESSION_STORAGE_KEY)
+              } catch {
+                // ignore storage errors
+              }
+              return null
+            }
+            return prev
+          })
+        }
+      })
+      .catch(() => {
+        // keep current local state on offline error
+      })
+      .finally(() => {
+        if (active) setAuthChecking(false)
+      })
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active) return
+      if (session?.user) {
+        const mapped = mapSupabaseUserToAuthUser(session.user)
+        try {
+          localStorage.setItem(
+            AUTH_SESSION_STORAGE_KEY,
+            JSON.stringify(mapped)
+          )
+        } catch {
+          // ignore storage errors
+        }
+        setAuthUser(mapped)
+      } else if (event === "SIGNED_OUT") {
+        setAuthUser((prev) => {
+          if (prev?.isGuest) return prev
+          try {
+            localStorage.removeItem(AUTH_SESSION_STORAGE_KEY)
+          } catch {
+            // ignore storage errors
+          }
+          return null
+        })
+      }
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
 
   React.useEffect(() => {
     let active = true
@@ -139,7 +232,98 @@ export function App() {
   const [importExportOpen, setImportExportOpen] = React.useState(false)
   const [syncOpen, setSyncOpen] = React.useState(false)
   const [shareOpen, setShareOpen] = React.useState(false)
+  const [mergePrompt, setMergePrompt] = React.useState<{
+    userId: string
+    localBookCount: number
+    localTxCount: number
+    cloudBookCount: number
+    cloudTxCount: number
+  } | null>(null)
+  const [mergeBusy, setMergeBusy] = React.useState(false)
+  const checkedSyncForUserRef = React.useRef<string | null>(null)
   const lastBackPressRef = React.useRef(0)
+
+  const applySyncedData = React.useCallback(
+    (
+      userId: string,
+      nextBooks: AccountBook[],
+      nextTransactions: TiczyTransaction[]
+    ) => {
+      setBooks(nextBooks)
+      setTransactions(nextTransactions)
+      setSelectedAccount((prev) => {
+        if (nextBooks.some((b) => b.id === prev)) return prev
+        return (
+          nextBooks.find((b) => b.isDefault)?.id ??
+          nextBooks[0]?.id ??
+          DEFAULT_BOOK_ID
+        )
+      })
+      void dbReplaceAllBooks(nextBooks, userId).catch((err) =>
+        console.error("SQLite replace books error:", err)
+      )
+      void dbReplaceAllTransactions(nextTransactions).catch((err) =>
+        console.error("SQLite replace transactions error:", err)
+      )
+    },
+    []
+  )
+
+  React.useEffect(() => {
+    if (!dbReady || !authUser || authUser.isGuest || !isSupabaseConfigured()) {
+      return
+    }
+    if (checkedSyncForUserRef.current === authUser.id) return
+    checkedSyncForUserRef.current = authUser.id
+
+    let active = true
+    const hasGuestData = hasMeaningfulGuestData(books, transactions)
+    const hasUnsynced = transactions.some((t) => !t.synced)
+
+    inspectCloudAccountStatus(authUser.id)
+      .then(async (status) => {
+        if (!active) return
+        const isCloudEmpty =
+          status.cloudBookCount === 0 && status.cloudTransactionCount === 0
+
+        if (isCloudEmpty) {
+          if (hasGuestData || hasUnsynced) {
+            const result = await syncMergeGuestAndCloud({
+              userId: authUser.id,
+              localBooks: books,
+              localTransactions: transactions,
+            })
+            if (!active) return
+            applySyncedData(authUser.id, result.books, result.transactions)
+            toast.success(
+              `Data lokal (${result.pushedTxCount} transaksi) berhasil dipindahkan ke akun baru Anda.`
+            )
+          }
+          return
+        }
+
+        if (hasGuestData || hasUnsynced) {
+          setMergePrompt({
+            userId: authUser.id,
+            localBookCount: books.length,
+            localTxCount: transactions.length,
+            cloudBookCount: status.cloudBookCount,
+            cloudTxCount: status.cloudTransactionCount,
+          })
+        } else {
+          const result = await syncUseCloudOnly(authUser.id)
+          if (!active) return
+          applySyncedData(authUser.id, result.books, result.transactions)
+        }
+      })
+      .catch((err) => {
+        console.warn("Gagal memeriksa sinkronisasi cloud:", err)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [dbReady, authUser, books, transactions, applySyncedData])
 
   const handleAndroidBackRef = React.useRef<() => boolean>(() => false)
   handleAndroidBackRef.current = () => {
@@ -582,6 +766,11 @@ export function App() {
   }
 
   const handleUpdateProfileName = (newName: string) => {
+    if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+      void supabase.auth.updateUser({
+        data: { full_name: newName },
+      })
+    }
     setAuthUser((prev) => {
       if (!prev) return prev
       const updated = { ...prev, name: newName }
@@ -594,7 +783,14 @@ export function App() {
     })
   }
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+      try {
+        await supabase.auth.signOut()
+      } catch {
+        // ignore signOut network errors and still clear local session
+      }
+    }
     try {
       localStorage.removeItem(AUTH_SESSION_STORAGE_KEY)
     } catch {
@@ -608,7 +804,69 @@ export function App() {
     setBooksOpen(false)
     setImportExportOpen(false)
     setSyncOpen(false)
+    checkedSyncForUserRef.current = null
+    setMergePrompt(null)
     toast.info("Berhasil keluar dari sesi.")
+  }
+
+  const handleConfirmMergeGuestAndCloud = async () => {
+    if (!mergePrompt || mergeBusy) return
+    setMergeBusy(true)
+    try {
+      const result = await syncMergeGuestAndCloud({
+        userId: mergePrompt.userId,
+        localBooks: books,
+        localTransactions: transactions,
+      })
+      applySyncedData(mergePrompt.userId, result.books, result.transactions)
+      setMergePrompt(null)
+      toast.success(
+        `Data berhasil digabungkan: ${result.pushedTxCount} dikirim, ${result.pulledTxCount} dimuat dari cloud.`
+      )
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Gagal menggabungkan data."
+      toast.error(msg)
+    } finally {
+      setMergeBusy(false)
+    }
+  }
+
+  const handleConfirmUseCloudOnly = async () => {
+    if (!mergePrompt || mergeBusy) return
+    setMergeBusy(true)
+    try {
+      const result = await syncUseCloudOnly(mergePrompt.userId)
+      applySyncedData(mergePrompt.userId, result.books, result.transactions)
+      setMergePrompt(null)
+      toast.success(
+        `Data cloud dimuat (${result.pulledTxCount} transaksi). Data lokal tamu digantikan.`
+      )
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Gagal memuat data cloud."
+      toast.error(msg)
+    } finally {
+      setMergeBusy(false)
+    }
+  }
+
+  if (authChecking) {
+    return (
+      <TooltipProvider>
+        <div className="flex min-h-svh w-full flex-col items-center justify-center gap-3 bg-background px-4 text-center">
+          <img
+            src="/ticzy-logo.png"
+            alt="Logo Ticzy: Money Tracker"
+            className="size-14 animate-pulse rounded-2xl shadow-sm"
+          />
+          <p className="text-xs font-medium text-muted-foreground">
+            Memeriksa sesi login...
+          </p>
+        </div>
+        <Toaster position="top-center" />
+      </TooltipProvider>
+    )
   }
 
   if (!onboardingDone) {
@@ -716,6 +974,9 @@ export function App() {
                   books={books}
                   transactions={transactions}
                   authUser={authUser}
+                  onSyncComplete={(nextBooks, nextTx) =>
+                    applySyncedData(authUser.id, nextBooks, nextTx)
+                  }
                   onLoginClick={handleLogout}
                   onBack={() => setSyncOpen(false)}
                 />
@@ -881,6 +1142,64 @@ export function App() {
         onAdd={handleAddTransaction}
         onUpdate={handleUpdateTransaction}
       />
+
+      <ResponsiveDialog
+        open={Boolean(mergePrompt)}
+        onOpenChange={(open) => {
+          if (!open && !mergeBusy) setMergePrompt(null)
+        }}
+        headerCentered
+        title="Data Lokal & Cloud Ditemukan"
+        description="Pilih cara menyinkronkan data Mode Tamu dengan akun Anda"
+      >
+        {mergePrompt && (
+          <div className="flex flex-col gap-3 pt-2">
+            <div className="rounded-2xl border border-border/70 bg-muted/30 p-3 text-xs leading-relaxed text-muted-foreground">
+              <p>
+                <strong className="text-foreground">Data Lokal (Tamu):</strong>{" "}
+                {mergePrompt.localBookCount} buku &amp;{" "}
+                {mergePrompt.localTxCount} transaksi
+              </p>
+              <p className="mt-1">
+                <strong className="text-foreground">Data Akun (Cloud):</strong>{" "}
+                {mergePrompt.cloudBookCount} buku &amp;{" "}
+                {mergePrompt.cloudTxCount} transaksi
+              </p>
+            </div>
+
+            <Button
+              type="button"
+              disabled={mergeBusy}
+              onClick={handleConfirmMergeGuestAndCloud}
+              className="h-11 w-full rounded-full font-semibold"
+            >
+              {mergeBusy
+                ? "Menyinkronkan..."
+                : "Gabungkan Data (Direkomendasikan)"}
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              disabled={mergeBusy}
+              onClick={handleConfirmUseCloudOnly}
+              className="h-11 w-full rounded-full font-semibold"
+            >
+              Gunakan Data Cloud Saja
+            </Button>
+
+            <Button
+              type="button"
+              variant="ghost"
+              disabled={mergeBusy}
+              onClick={() => setMergePrompt(null)}
+              className="h-10 w-full rounded-full text-xs font-semibold text-muted-foreground"
+            >
+              Nanti Saja
+            </Button>
+          </div>
+        )}
+      </ResponsiveDialog>
 
       <Toaster />
     </TooltipProvider>

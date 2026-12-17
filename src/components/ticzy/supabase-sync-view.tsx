@@ -21,11 +21,20 @@ import {
   type AccountBook,
   type TiczyTransaction,
 } from "@/data/ticzy-data"
+import { isSupabaseConfigured } from "@/lib/supabase"
+import {
+  inspectCloudAccountStatus,
+  syncMergeGuestAndCloud,
+} from "@/lib/supabase-sync"
 
 interface SupabaseSyncViewProps {
   books: AccountBook[]
   transactions: TiczyTransaction[]
   authUser: AuthUser | null
+  onSyncComplete?: (
+    books: AccountBook[],
+    transactions: TiczyTransaction[]
+  ) => void
   onLoginClick?: () => void
   onBack: () => void
 }
@@ -36,6 +45,7 @@ export function SupabaseSyncView({
   books,
   transactions,
   authUser,
+  onSyncComplete,
   onLoginClick,
   onBack,
 }: SupabaseSyncViewProps) {
@@ -75,36 +85,64 @@ export function SupabaseSyncView({
       minute: "2-digit",
     })
 
-  const handleCheckStatus = () => {
+  const handleCheckStatus = async () => {
     setChecking(true)
-    setTimeout(() => {
-      setLastCheckedAt(formatNow())
-      setChecking(false)
-      if (isGuest) {
+    try {
+      if (isGuest || !authUser) {
+        setLastCheckedAt(formatNow())
         toast.info(
           "Saat ini Anda menggunakan Mode Tamu. Data tersimpan aman di perangkat ini."
         )
-      } else {
-        toast.success(
-          `Status diperiksa: ${books.length} buku & ${transactions.length} transaksi siap.`
-        )
+        return
       }
-    }, 350)
+      if (!isSupabaseConfigured()) {
+        toast.error("Konfigurasi Supabase belum tersedia.")
+        return
+      }
+      const status = await inspectCloudAccountStatus(authUser.id)
+      setLastCheckedAt(formatNow())
+      toast.success(
+        `Cloud: ${status.cloudBookCount} buku & ${status.cloudTransactionCount} transaksi • Lokal: ${books.length} buku & ${transactions.length} transaksi.`
+      )
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Gagal memeriksa status cloud."
+      toast.error(msg)
+    } finally {
+      setChecking(false)
+    }
   }
 
-  const handleSyncNow = () => {
-    if (isGuest) {
-      toast.info("Masuk dengan akun terlebih dahulu untuk mengaktifkan sinkronisasi cloud.")
+  const handleSyncNow = async () => {
+    if (isGuest || !authUser) {
+      toast.info(
+        "Masuk dengan akun terlebih dahulu untuk mengaktifkan sinkronisasi cloud."
+      )
+      return
+    }
+    if (!isSupabaseConfigured()) {
+      toast.error("Konfigurasi Supabase belum tersedia.")
       return
     }
     setChecking(true)
-    setTimeout(() => {
+    try {
+      const result = await syncMergeGuestAndCloud({
+        userId: authUser.id,
+        localBooks: books,
+        localTransactions: transactions,
+      })
+      onSyncComplete?.(result.books, result.transactions)
       setLastCheckedAt(formatNow())
-      setChecking(false)
-      toast.info(
-        "Sinkronisasi otomatis siap berjalan setelah koneksi cloud diaktifkan."
+      toast.success(
+        `Sinkronisasi selesai: ${result.pushedTxCount} dikirim, ${result.pulledTxCount} dimuat dari cloud.`
       )
-    }, 350)
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Sinkronisasi gagal dijalankan."
+      toast.error(msg)
+    } finally {
+      setChecking(false)
+    }
   }
 
   return (
