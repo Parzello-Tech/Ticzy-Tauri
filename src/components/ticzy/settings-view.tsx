@@ -16,19 +16,13 @@ import { toast } from "sonner"
 import { ResponsiveDialog } from "@/components/ticzy/responsive-dialog"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-
-const ACCENT_COLORS = [
-  { id: "teal", hex: "#005361", fg: "#FFFFFF", isLight: false, label: "Teal (Default)" },
-  { id: "lime", hex: "#A3E635", fg: "#1A1612", isLight: true, label: "Lime" },
-  { id: "yellow", hex: "#FACC15", fg: "#1A1612", isLight: true, label: "Kuning" },
-  { id: "blue", hex: "#2563EB", fg: "#FFFFFF", isLight: false, label: "Biru" },
-  { id: "pink", hex: "#EC4899", fg: "#FFFFFF", isLight: false, label: "Pink" },
-  { id: "orange", hex: "#EA580C", fg: "#FFFFFF", isLight: false, label: "Oranye" },
-  { id: "red", hex: "#EF4444", fg: "#FFFFFF", isLight: false, label: "Merah" },
-  { id: "purple", hex: "#A855F7", fg: "#FFFFFF", isLight: false, label: "Ungu" },
-  { id: "emerald", hex: "#10B981", fg: "#052E16", isLight: true, label: "Emerald" },
-  { id: "amber", hex: "#F59E0B", fg: "#1A1612", isLight: true, label: "Amber" },
-]
+import {
+  ACCENT_COLORS,
+  applyAccentColor,
+  getSavedAccentColor,
+  saveAccentColor,
+  type AccentColor,
+} from "@/lib/accent-color"
 
 interface SettingsViewProps {
   onBack: () => void
@@ -39,17 +33,15 @@ export function SettingsView({ onBack }: SettingsViewProps) {
   const isDark = resolvedTheme === "dark"
 
   const [language, setLanguage] = React.useState<"ID" | "EN">("ID")
-  const [accentHex, setAccentHex] = React.useState("#005361")
+  const [accentHex, setAccentHex] = React.useState(
+    () => getSavedAccentColor().hex
+  )
   const [aboutOpen, setAboutOpen] = React.useState(false)
 
-  const handleSelectAccent = (color: (typeof ACCENT_COLORS)[number]) => {
+  const handleSelectAccent = (color: AccentColor) => {
     setAccentHex(color.hex)
-    const root = document.documentElement
-    root.style.setProperty("--primary", color.hex)
-    root.style.setProperty("--primary-foreground", color.fg)
-    root.style.setProperty("--sidebar-primary", color.hex)
-    root.style.setProperty("--sidebar-primary-foreground", color.fg)
-    root.style.setProperty("--ring", color.hex)
+    applyAccentColor(color)
+    saveAccentColor(color)
     toast.success(`Warna aksen diubah ke ${color.label}.`)
   }
 
