@@ -14,6 +14,29 @@ export function PeriodFilter({
   selectedPeriod,
   onSelectPeriod,
 }: PeriodFilterProps) {
+  const scrollRef = React.useRef<HTMLDivElement>(null)
+  const periodSignature = monthPeriods.map((p) => p.id).join(",")
+
+  React.useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const raf = window.requestAnimationFrame(() => {
+      const target = el.querySelector<HTMLElement>(
+        `[data-period-id="${selectedPeriod}"]`
+      )
+      if (target && selectedPeriod !== "semua") {
+        target.scrollIntoView({
+          behavior: "smooth",
+          inline: "end",
+          block: "nearest",
+        })
+      } else {
+        el.scrollTo({ left: el.scrollWidth, behavior: "smooth" })
+      }
+    })
+    return () => window.cancelAnimationFrame(raf)
+  }, [periodSignature, selectedPeriod])
+
   return (
     <section className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between">
@@ -23,6 +46,7 @@ export function PeriodFilter({
       </div>
 
       <div
+        ref={scrollRef}
         onWheel={(e) => {
           if (e.deltaY !== 0) {
             e.currentTarget.scrollLeft += e.deltaY
@@ -45,6 +69,7 @@ export function PeriodFilter({
               <Button
                 type="button"
                 size="sm"
+                data-period-id={period.id}
                 variant={active ? "default" : "outline"}
                 onClick={() => onSelectPeriod(period.id)}
                 className={`h-8 shrink-0 rounded-full px-3 text-[11px] font-semibold tracking-wider uppercase ${

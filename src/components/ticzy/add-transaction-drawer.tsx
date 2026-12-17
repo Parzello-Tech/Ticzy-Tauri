@@ -23,6 +23,7 @@ import {
   ALL_CATEGORIES,
   formatTransactionDateMeta,
   generateBookUuid,
+  getLocalTodayIso,
   type AccountId,
   type CategoryKey,
   type TiczyTransaction,
@@ -57,7 +58,7 @@ export function AddTransactionDrawer({
   const [amountInput, setAmountInput] = React.useState("")
   const [categoryPickerOpen, setCategoryPickerOpen] = React.useState(false)
   const [categorySearch, setCategorySearch] = React.useState("")
-  const [dateIso, setDateIso] = React.useState("2026-12-16")
+  const [dateIso, setDateIso] = React.useState(() => getLocalTodayIso())
   const [type, setType] = React.useState<TransactionType>("expense")
   const [category, setCategory] = React.useState<CategoryKey>("food_beverage")
   const dateInputRef = React.useRef<HTMLInputElement>(null)
@@ -77,7 +78,7 @@ export function AddTransactionDrawer({
     } else {
       setTitle("")
       setAmountInput("")
-      setDateIso("2026-12-16")
+      setDateIso(getLocalTodayIso())
       setType("expense")
       setCategory("food_beverage")
     }
@@ -145,7 +146,7 @@ export function AddTransactionDrawer({
         groupLabel,
         periodId,
         accountId: defaultAccount,
-        synced: true,
+        synced: false,
       }
       onAdd(newTx)
       toast.success(`Transaksi "${newTx.title}" berhasil dicatat.`)

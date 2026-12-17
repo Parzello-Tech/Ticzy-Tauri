@@ -124,6 +124,7 @@ async function initSchemaAndSeed(db: Database): Promise<void> {
         'salary',
         'other'
       )),
+      synced INTEGER NOT NULL DEFAULT 0,
       FOREIGN KEY (user_id) REFERENCES users(id),
       FOREIGN KEY (book_id) REFERENCES books(id)
     );
@@ -238,9 +239,9 @@ async function batchInsertTransactions(
     const params: unknown[] = []
 
     chunk.forEach((tx, idx) => {
-      const base = idx * 8
+      const base = idx * 9
       placeholders.push(
-        `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, 0)`
+        `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, 0)`
       )
       params.push(
         tx.id,
@@ -250,13 +251,14 @@ async function batchInsertTransactions(
         tx.amount,
         tx.type,
         tx.accountId,
-        toBackupCategory(tx.category)
+        toBackupCategory(tx.category),
+        tx.synced ? 1 : 0
       )
     })
 
     await db.execute(
       `INSERT OR REPLACE INTO transactions (
-        id, user_id, transaction_date, description, amount, type, book_id, category, is_deleted
+        id, user_id, transaction_date, description, amount, type, book_id, category, synced, is_deleted
       ) VALUES ${placeholders.join(", ")};`,
       params
     )
@@ -280,6 +282,7 @@ interface DbTransactionRow {
   type: string
   book_id: string | null
   category: string
+  synced?: number | null
 }
 
 function mapDbRowToTransaction(row: DbTransactionRow): TiczyTransaction {
@@ -299,7 +302,7 @@ function mapDbRowToTransaction(row: DbTransactionRow): TiczyTransaction {
     groupLabel,
     periodId,
     accountId: row.book_id ?? DEFAULT_BOOK_ID,
-    synced: true,
+    synced: row.synced === 1,
   }
 }
 
@@ -348,8 +351,17 @@ export async function loadAppData(): Promise<{
     const bookRows = await db.select<DbBookRow[]>(
       `SELECT id, name, description, color, icon, is_default FROM books WHERE is_deleted = 0 ORDER BY is_default DESC, created_at ASC;`
     )
+    const cols = await db.select<{ name: string }[]>(
+      "PRAGMA table_info(transactions);"
+    )
+    if (!cols.some((c) => c.name === "synced")) {
+      await db.execute(
+        "ALTER TABLE transactions ADD COLUMN synced INTEGER NOT NULL DEFAULT 0;"
+      )
+    }
+
     const txRows = await db.select<DbTransactionRow[]>(
-      `SELECT id, transaction_date, description, amount, type, book_id, category
+      `SELECT id, transaction_date, description, amount, type, book_id, category, synced
        FROM transactions
        WHERE COALESCE(is_deleted, 0) = 0
        ORDER BY transaction_date DESC, created_at DESC;`
@@ -443,8 +455,8 @@ export async function dbInsertTransaction(
   const db = await getDb()
   const id = tx.id.length === 36 ? tx.id : generateBookUuid()
   await db.execute(
-    `INSERT INTO transactions (id, user_id, transaction_date, description, amount, type, book_id, category, is_deleted)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0);`,
+    `INSERT INTO transactions (id, user_id, transaction_date, description, amount, type, book_id, category, synced, is_deleted)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 0);`,
     [
       id,
       DEFAULT_USER_ID,
@@ -454,6 +466,7 @@ export async function dbInsertTransaction(
       tx.type,
       tx.accountId,
       toBackupCategory(tx.category),
+      tx.synced ? 1 : 0,
     ]
   )
 }
@@ -471,8 +484,9 @@ export async function dbUpdateTransaction(
          type = $4,
          book_id = $5,
          category = $6,
+         synced = $7,
          updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-     WHERE id = $7;`,
+     WHERE id = $8;`,
     [
       tx.dateIso,
       tx.title,
@@ -480,6 +494,7 @@ export async function dbUpdateTransaction(
       tx.type,
       tx.accountId,
       toBackupCategory(tx.category),
+      tx.synced ? 1 : 0,
       tx.id,
     ]
   )
@@ -514,7 +529,7 @@ export async function dbUpdateCategoryForTitle(
   const db = await getDb()
   await db.execute(
     `UPDATE transactions
-     SET category = $1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+     SET category = $1, synced = 0, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
      WHERE book_id = $2 AND LOWER(TRIM(description)) = LOWER(TRIM($3)) AND COALESCE(is_deleted, 0) = 0;`,
     [toBackupCategory(category), accountId, title]
   )
@@ -528,12 +543,52 @@ export async function dbUpsertTransactions(
   await batchInsertTransactions(db, items)
 }
 
-export async function dbReplaceAllBooks(
+export async function dbMarkTransactionsSynced(ids: string[]): Promise<void> {
+  if (!isTauriRuntime() || ids.length === 0) return
+  const db = await getDb()
+  const placeholders = ids.map((_, idx) => `$${idx + 1}`).join(", ")
+  await db.execute(
+    `UPDATE transactions SET synced = 1 WHERE id IN (${placeholders});`,
+    ids
+  )
+}
+
+export async function dbResetToGuestFresh(): Promise<void> {
+  try {
+    localStorage.removeItem(FALLBACK_STORAGE_KEY)
+  } catch {
+    // ignore storage errors
+  }
+  if (!isTauriRuntime()) return
+  const db = await getDb()
+  await db.execute("DELETE FROM transactions;")
+  await db.execute("DELETE FROM books;")
+  const defaultBook = ACCOUNTS[0]
+  if (defaultBook) {
+    await db.execute(
+      `INSERT INTO books (id, user_id, name, description, color, icon, is_default, is_deleted)
+       VALUES ($1, $2, $3, $4, $5, $6, 1, 0);`,
+      [
+        defaultBook.id,
+        DEFAULT_USER_ID,
+        defaultBook.label,
+        defaultBook.description ?? null,
+        colorHexToInt(defaultBook.color),
+        defaultBook.icon ?? "wallet",
+      ]
+    )
+  }
+}
+
+export async function dbReplaceAllSyncedData(
   books: AccountBook[],
+  transactions: TiczyTransaction[],
   userId: string = DEFAULT_USER_ID
 ): Promise<void> {
   if (!isTauriRuntime()) return
   const db = await getDb()
+  await db.execute("INSERT OR IGNORE INTO users (id) VALUES ($1);", [userId])
+  await db.execute("DELETE FROM transactions;")
   await db.execute("DELETE FROM books;")
   for (const book of books) {
     await db.execute(
@@ -550,6 +605,7 @@ export async function dbReplaceAllBooks(
       ]
     )
   }
+  await batchInsertTransactions(db, transactions)
 }
 
 export async function dbReplaceAllTransactions(

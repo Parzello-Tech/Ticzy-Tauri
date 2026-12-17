@@ -185,7 +185,11 @@ export function TransactionHistory({
               onClick={() =>
                 selectionMode ? exitSelection() : setSelectionMode(true)
               }
-              className="h-7 rounded-lg px-2.5 text-[11px] font-semibold text-muted-foreground hover:text-foreground"
+              className={`h-7 rounded-lg px-2.5 text-[11px] font-semibold ${
+                selectionMode
+                  ? "text-primary-foreground hover:text-primary-foreground"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
             >
               <IconCheckbox className="size-3.5" />
               <span>{selectionMode ? "Selesai" : "Pilih"}</span>

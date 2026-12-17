@@ -16,7 +16,6 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
-  CATEGORY_LABELS,
   formatRupiah,
   type AccountBook,
   type TiczyTransaction,
@@ -24,7 +23,7 @@ import {
 import { isSupabaseConfigured } from "@/lib/supabase"
 import {
   inspectCloudAccountStatus,
-  syncMergeGuestAndCloud,
+  syncDelta,
 } from "@/lib/supabase-sync"
 
 interface SupabaseSyncViewProps {
@@ -126,7 +125,7 @@ export function SupabaseSyncView({
     }
     setChecking(true)
     try {
-      const result = await syncMergeGuestAndCloud({
+      const result = await syncDelta({
         userId: authUser.id,
         localBooks: books,
         localTransactions: transactions,
@@ -134,7 +133,7 @@ export function SupabaseSyncView({
       onSyncComplete?.(result.books, result.transactions)
       setLastCheckedAt(formatNow())
       toast.success(
-        `Sinkronisasi selesai: ${result.pushedTxCount} dikirim, ${result.pulledTxCount} dimuat dari cloud.`
+        `${result.isDelta ? "Sinkronisasi cepat" : "Sinkronisasi penuh"} selesai: ${result.pushedTxCount} dikirim, ${result.pulledTxCount} diperbarui.`
       )
     } catch (err) {
       const msg =
@@ -167,97 +166,92 @@ export function SupabaseSyncView({
         <div className="size-8" />
       </div>
 
-      {/* Friendly Status Card */}
-      <Card className="gap-0 overflow-hidden rounded-3xl border border-border/80 bg-card py-0 shadow-none">
-        <CardContent className="flex flex-col items-center gap-4 p-6 text-center">
-          <div
-            className={`flex size-16 items-center justify-center rounded-full ${
-              isGuest
-                ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
-                : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-            }`}
-          >
-            {isGuest ? (
-              <IconCloudOff className="size-8" />
-            ) : (
-              <IconCloud className="size-8" />
-            )}
-          </div>
+      {/* Minimalist Status Card */}
+      <Card className="gap-0 overflow-hidden rounded-2xl border border-border/80 bg-card py-0 shadow-none">
+        <CardContent className="flex flex-col gap-4 p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div
+                className={`flex size-10 shrink-0 items-center justify-center rounded-full ${
+                  isGuest
+                    ? "bg-amber-500/15 text-amber-600 dark:text-amber-400"
+                    : "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
+                }`}
+              >
+                {isGuest ? (
+                  <IconCloudOff className="size-5" />
+                ) : (
+                  <IconCloud className="size-5" />
+                )}
+              </div>
+              <div className="min-w-0">
+                <span className="block truncate text-sm font-bold text-foreground">
+                  {isGuest ? "Mode Tamu" : authUser?.name}
+                </span>
+                <span className="block truncate text-xs text-muted-foreground">
+                  {isGuest ? "Lokal" : authUser?.email}
+                </span>
+              </div>
+            </div>
 
-          <div className="flex flex-col items-center gap-1.5">
             <Badge
               variant="secondary"
-              className={`rounded-full px-3 py-0.5 text-[11px] font-semibold ${
+              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${
                 isGuest
                   ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
                   : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
               }`}
             >
-              {isGuest ? "Mode Tamu • Lokal" : "Sinkronisasi Otomatis Aktif"}
+              {isGuest ? "Lokal" : "Aktif"}
             </Badge>
-
-            <h3 className="mt-1 text-base font-bold text-foreground">
-              {isGuest
-                ? "Data Tersimpan di Perangkat Ini"
-                : "Data Anda Terjaga & Siap Tersinkron"}
-            </h3>
-
-            <p className="max-w-md text-xs leading-relaxed text-muted-foreground">
-              {isGuest
-                ? "Masuk atau daftar akun agar seluruh buku dan transaksi Anda tersinkronisasi otomatis ke cloud."
-                : `Masuk sebagai ${authUser?.name} (${authUser?.email}). Sinkronisasi berjalan otomatis setelah Anda login.`}
-            </p>
           </div>
 
           {/* Simple Summary */}
-          <div className="grid w-full grid-cols-3 gap-2 pt-1">
-            <div className="rounded-2xl border border-border/70 bg-muted/30 p-3">
+          <div className="grid w-full grid-cols-3 gap-2">
+            <div className="rounded-xl border border-border/70 bg-muted/30 px-2.5 py-2 text-center">
               <span className="block text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                 Buku
               </span>
-              <span className="mt-0.5 block text-lg font-bold tabular-nums text-foreground">
+              <span className="mt-0.5 block text-base font-bold tabular-nums text-foreground">
                 {books.length}
               </span>
             </div>
-            <div className="rounded-2xl border border-border/70 bg-muted/30 p-3">
+            <div className="rounded-xl border border-border/70 bg-muted/30 px-2.5 py-2 text-center">
               <span className="block text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                 Tersinkron
               </span>
-              <span className="mt-0.5 block text-lg font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+              <span className="mt-0.5 block text-base font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
                 {syncedCount}
               </span>
             </div>
-            <div className="rounded-2xl border border-border/70 bg-muted/30 p-3">
+            <div className="rounded-xl border border-border/70 bg-muted/30 px-2.5 py-2 text-center">
               <span className="block text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                 Menunggu
               </span>
-              <span className="mt-0.5 block text-lg font-bold tabular-nums text-amber-600 dark:text-amber-400">
+              <span className="mt-0.5 block text-base font-bold tabular-nums text-amber-600 dark:text-amber-400">
                 {unsyncedCount}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <IconCheck className="size-3.5 text-primary" />
-            <span>
-              Terakhir dicek:{" "}
-              <strong className="font-medium text-foreground">
-                {lastCheckedAt ?? "Otomatis saat login"}
-              </strong>
-            </span>
-          </div>
+          {lastCheckedAt && (
+            <div className="flex items-center justify-center gap-1.5 text-[11px] text-muted-foreground">
+              <IconCheck className="size-3.5 text-primary" />
+              <span>Dicek {lastCheckedAt}</span>
+            </div>
+          )}
 
           {/* Actions */}
-          <div className="flex w-full flex-col gap-2 pt-1 sm:flex-row">
+          <div className="flex w-full gap-2">
             <Button
               type="button"
               variant="outline"
               disabled={checking}
               onClick={handleCheckStatus}
-              className="h-10 flex-1 rounded-full font-semibold"
+              className="h-9 flex-1 rounded-full text-xs font-semibold"
             >
               <IconRefresh
-                className={`size-4 ${checking ? "animate-spin" : ""}`}
+                className={`size-3.5 ${checking ? "animate-spin" : ""}`}
               />
               <span>{checking ? "Memeriksa..." : "Cek Status"}</span>
             </Button>
@@ -266,20 +260,20 @@ export function SupabaseSyncView({
               <Button
                 type="button"
                 onClick={onLoginClick}
-                className="h-10 flex-1 rounded-full font-semibold"
+                className="h-9 flex-1 rounded-full text-xs font-semibold"
               >
-                <IconLogin className="size-4" />
-                <span>Masuk / Daftar Akun</span>
+                <IconLogin className="size-3.5" />
+                <span>Masuk</span>
               </Button>
             ) : (
               <Button
                 type="button"
                 disabled={checking}
                 onClick={handleSyncNow}
-                className="h-10 flex-1 rounded-full font-semibold"
+                className="h-9 flex-1 rounded-full text-xs font-semibold"
               >
-                <IconCloud className="size-4" />
-                <span>Sinkronkan Sekarang</span>
+                <IconCloud className="size-3.5" />
+                <span>Sinkronkan</span>
               </Button>
             )}
           </div>
@@ -298,50 +292,39 @@ export function SupabaseSyncView({
         </CardHeader>
 
         {unsyncedItems.length === 0 ? (
-          <CardContent className="flex flex-col items-center gap-2 py-8 text-center">
-            <div className="flex size-10 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-              <IconCheck className="size-5" />
-            </div>
-            <p className="text-sm font-medium text-foreground">
-              Semua item sudah tersinkron
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Tidak ada transaksi yang menunggu sinkronisasi saat ini.
-            </p>
+          <CardContent className="flex items-center justify-center gap-2 py-5 text-center">
+            <IconCheck className="size-4 text-emerald-600 dark:text-emerald-400" />
+            <span className="text-xs font-medium text-muted-foreground">
+              Semua item tersinkron
+            </span>
           </CardContent>
         ) : (
           <CardContent className="flex flex-col divide-y divide-border/60 p-0">
             {pagedUnsyncedItems.map((tx) => (
               <div
                 key={tx.id}
-                className="flex items-center justify-between gap-3 px-4 py-3"
+                className="flex items-center justify-between gap-3 px-4 py-2.5"
               >
-                <div className="flex min-w-0 flex-col gap-0.5">
-                  <span className="truncate text-sm font-semibold text-foreground">
+                <div className="flex min-w-0 flex-col">
+                  <span className="truncate text-sm font-medium text-foreground">
                     {tx.title}
                   </span>
-                  <span className="truncate text-xs text-muted-foreground">
+                  <span className="truncate text-[11px] text-muted-foreground">
                     {tx.dateLabel} •{" "}
-                    {bookNameMap.get(tx.accountId) ?? "Pribadi"} •{" "}
-                    {CATEGORY_LABELS[tx.category] ?? tx.category}
+                    {bookNameMap.get(tx.accountId) ?? "Pribadi"}
                   </span>
                 </div>
 
-                <div className="flex shrink-0 flex-col items-end gap-0.5">
-                  <span
-                    className={`text-sm font-bold tabular-nums ${
-                      tx.type === "income"
-                        ? "text-emerald-600 dark:text-emerald-400"
-                        : "text-rose-600 dark:text-rose-400"
-                    }`}
-                  >
-                    {tx.type === "income" ? "+" : "-"}
-                    {formatRupiah(tx.amount)}
-                  </span>
-                  <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                    Menunggu
-                  </span>
-                </div>
+                <span
+                  className={`shrink-0 text-sm font-semibold tabular-nums ${
+                    tx.type === "income"
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-rose-600 dark:text-rose-400"
+                  }`}
+                >
+                  {tx.type === "income" ? "+" : "-"}
+                  {formatRupiah(tx.amount)}
+                </span>
               </div>
             ))}
 

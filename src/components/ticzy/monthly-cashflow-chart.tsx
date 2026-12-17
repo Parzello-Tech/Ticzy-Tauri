@@ -66,14 +66,21 @@ interface MonthlyCashflowChartProps {
   transactions: TiczyTransaction[]
   selectedAccount: AccountId
   selectedPeriod: PeriodId
+  embedded?: boolean
+  chartModeOverride?: "bar" | "area"
 }
 
 export function MonthlyCashflowChart({
   transactions,
   selectedAccount,
   selectedPeriod,
+  embedded = false,
+  chartModeOverride,
 }: MonthlyCashflowChartProps) {
-  const [chartMode, setChartMode] = React.useState<"bar" | "area">("bar")
+  const [internalChartMode, setChartMode] = React.useState<"bar" | "area">(
+    "bar"
+  )
+  const chartMode = chartModeOverride ?? internalChartMode
   const [collapsedOnMobile, setCollapsedOnMobile] = React.useState(false)
 
   const periodLabel = formatPeriodLabel(selectedPeriod)
@@ -145,6 +152,139 @@ export function MonthlyCashflowChart({
       )}
     />
   )
+
+  const chartBody =
+    chartData.length === 0 ? (
+      <div
+        className={`flex h-[150px] items-center justify-center text-xs ${
+          embedded ? "text-primary-foreground/70" : "text-muted-foreground"
+        }`}
+      >
+        Belum ada data grafik.
+      </div>
+    ) : (
+      <ChartContainer config={chartConfig} className="h-[150px] w-full">
+        {chartMode === "bar" ? (
+          <BarChart
+            accessibilityLayer
+            data={chartData}
+            barGap={4}
+            margin={{ top: 4, right: 4, left: -18, bottom: 0 }}
+          >
+            <CartesianGrid
+              vertical={false}
+              strokeDasharray="3 3"
+              stroke={embedded ? "rgba(255,255,255,0.12)" : undefined}
+            />
+            <XAxis
+              dataKey="label"
+              tickLine={false}
+              tickMargin={6}
+              axisLine={false}
+              minTickGap={16}
+              fontSize={10}
+              tick={embedded ? { fill: "rgba(255,255,255,0.72)" } : undefined}
+            />
+            <YAxis
+              tickLine={false}
+              axisLine={false}
+              fontSize={10}
+              tickFormatter={formatCompactAxis}
+              tick={embedded ? { fill: "rgba(255,255,255,0.72)" } : undefined}
+            />
+            <ChartTooltip
+              cursor={{ fill: "var(--muted)", opacity: 0.35 }}
+              content={tooltipContent}
+            />
+            <ChartLegend content={<ChartLegendContent />} />
+            <Bar
+              dataKey="pemasukan"
+              fill="var(--color-pemasukan)"
+              radius={[6, 6, 0, 0]}
+            />
+            <Bar
+              dataKey="pengeluaran"
+              fill="var(--color-pengeluaran)"
+              radius={[6, 6, 0, 0]}
+            />
+          </BarChart>
+        ) : (
+          <AreaChart
+            accessibilityLayer
+            data={chartData}
+            margin={{ top: 4, right: 4, left: -18, bottom: 0 }}
+          >
+            <defs>
+              <linearGradient id="fillPemasukan" x1="0" y1="0" x2="0" y2="1">
+                <stop
+                  offset="5%"
+                  stopColor="var(--color-pemasukan)"
+                  stopOpacity={0.75}
+                />
+                <stop
+                  offset="95%"
+                  stopColor="var(--color-pemasukan)"
+                  stopOpacity={0.05}
+                />
+              </linearGradient>
+              <linearGradient id="fillPengeluaran" x1="0" y1="0" x2="0" y2="1">
+                <stop
+                  offset="5%"
+                  stopColor="var(--color-pengeluaran)"
+                  stopOpacity={0.75}
+                />
+                <stop
+                  offset="95%"
+                  stopColor="var(--color-pengeluaran)"
+                  stopOpacity={0.05}
+                />
+              </linearGradient>
+            </defs>
+            <CartesianGrid
+              vertical={false}
+              strokeDasharray="3 3"
+              stroke={embedded ? "rgba(255,255,255,0.12)" : undefined}
+            />
+            <XAxis
+              dataKey="label"
+              tickLine={false}
+              tickMargin={6}
+              axisLine={false}
+              minTickGap={16}
+              fontSize={10}
+              tick={embedded ? { fill: "rgba(255,255,255,0.72)" } : undefined}
+            />
+            <YAxis
+              tickLine={false}
+              axisLine={false}
+              fontSize={10}
+              tickFormatter={formatCompactAxis}
+              tick={embedded ? { fill: "rgba(255,255,255,0.72)" } : undefined}
+            />
+            <ChartTooltip cursor={false} content={tooltipContent} />
+            <ChartLegend content={<ChartLegendContent />} />
+            <Area
+              dataKey="pemasukan"
+              type="monotone"
+              fill="url(#fillPemasukan)"
+              stroke="var(--color-pemasukan)"
+              strokeWidth={2}
+            />
+            <Area
+              dataKey="pengeluaran"
+              type="monotone"
+              fill="url(#fillPengeluaran)"
+              stroke="var(--color-pengeluaran)"
+              strokeWidth={2}
+            />
+          </AreaChart>
+        )}
+      </ChartContainer>
+    )
+
+  if (embedded) {
+    return chartBody
+  }
 
   return (
     <Card className="gap-0 overflow-hidden rounded-2xl border border-border/90 bg-card py-0 shadow-xs">
@@ -222,117 +362,7 @@ export function MonthlyCashflowChart({
           collapsedOnMobile ? "hidden md:block" : "block"
         }`}
       >
-        {chartData.length === 0 ? (
-          <div className="flex h-[165px] items-center justify-center text-xs text-muted-foreground">
-            Belum ada data grafik untuk periode ini.
-          </div>
-        ) : (
-          <ChartContainer config={chartConfig} className="h-[165px] w-full">
-            {chartMode === "bar" ? (
-              <BarChart
-                accessibilityLayer
-                data={chartData}
-                barGap={4}
-                margin={{ top: 4, right: 4, left: -18, bottom: 0 }}
-              >
-                <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                <XAxis
-                  dataKey="label"
-                  tickLine={false}
-                  tickMargin={6}
-                  axisLine={false}
-                  minTickGap={16}
-                  fontSize={10}
-                />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  fontSize={10}
-                  tickFormatter={formatCompactAxis}
-                />
-                <ChartTooltip
-                  cursor={{ fill: "var(--muted)", opacity: 0.35 }}
-                  content={tooltipContent}
-                />
-                <ChartLegend content={<ChartLegendContent />} />
-                <Bar
-                  dataKey="pemasukan"
-                  fill="var(--color-pemasukan)"
-                  radius={[6, 6, 0, 0]}
-                />
-                <Bar
-                  dataKey="pengeluaran"
-                  fill="var(--color-pengeluaran)"
-                  radius={[6, 6, 0, 0]}
-                />
-              </BarChart>
-            ) : (
-              <AreaChart
-                accessibilityLayer
-                data={chartData}
-                margin={{ top: 4, right: 4, left: -18, bottom: 0 }}
-              >
-                <defs>
-                  <linearGradient id="fillPemasukan" x1="0" y1="0" x2="0" y2="1">
-                    <stop
-                      offset="5%"
-                      stopColor="var(--color-pemasukan)"
-                      stopOpacity={0.75}
-                    />
-                    <stop
-                      offset="95%"
-                      stopColor="var(--color-pemasukan)"
-                      stopOpacity={0.05}
-                    />
-                  </linearGradient>
-                  <linearGradient id="fillPengeluaran" x1="0" y1="0" x2="0" y2="1">
-                    <stop
-                      offset="5%"
-                      stopColor="var(--color-pengeluaran)"
-                      stopOpacity={0.75}
-                    />
-                    <stop
-                      offset="95%"
-                      stopColor="var(--color-pengeluaran)"
-                      stopOpacity={0.05}
-                    />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid vertical={false} strokeDasharray="3 3" />
-                <XAxis
-                  dataKey="label"
-                  tickLine={false}
-                  tickMargin={6}
-                  axisLine={false}
-                  minTickGap={16}
-                  fontSize={10}
-                />
-                <YAxis
-                  tickLine={false}
-                  axisLine={false}
-                  fontSize={10}
-                  tickFormatter={formatCompactAxis}
-                />
-                <ChartTooltip cursor={false} content={tooltipContent} />
-                <ChartLegend content={<ChartLegendContent />} />
-                <Area
-                  dataKey="pemasukan"
-                  type="monotone"
-                  fill="url(#fillPemasukan)"
-                  stroke="var(--color-pemasukan)"
-                  strokeWidth={2}
-                />
-                <Area
-                  dataKey="pengeluaran"
-                  type="monotone"
-                  fill="url(#fillPengeluaran)"
-                  stroke="var(--color-pengeluaran)"
-                  strokeWidth={2}
-                />
-              </AreaChart>
-            )}
-          </ChartContainer>
-        )}
+        {chartBody}
       </CardContent>
     </Card>
   )

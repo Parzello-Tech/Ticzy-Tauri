@@ -42,7 +42,7 @@ export interface AccountBook {
 export type PeriodId = string
 export type TransactionType = "income" | "expense"
 
-function getLocalTodayIso(): string {
+export function getLocalTodayIso(): string {
   const now = new Date()
   const y = now.getFullYear()
   const m = String(now.getMonth() + 1).padStart(2, "0")
@@ -223,7 +223,7 @@ export function getAvailableMonthPeriods(
   transactions: TiczyTransaction[],
   accountId: AccountId
 ): { id: string; label: string }[] {
-  const monthSet = new Set<string>()
+  const monthSet = new Set<string>([CURRENT_MONTH_ID])
   for (const tx of transactions) {
     if (tx.accountId === accountId && tx.dateIso.length >= 7) {
       monthSet.add(tx.dateIso.slice(0, 7))
@@ -323,7 +323,7 @@ export function parseBackupTransactions(
       groupLabel,
       periodId,
       accountId,
-      synced: true,
+      synced: false,
     }
   })
 }

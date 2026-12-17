@@ -12,10 +12,36 @@ import {
   type TransactionType,
 } from "@/data/ticzy-data"
 import { isSupabaseConfigured, supabase } from "@/lib/supabase"
-import type { Tables, TablesInsert } from "@/types/supabase"
+import type { TablesInsert } from "@/types/supabase"
 
-type CloudBookRow = Tables<"books">
-type CloudTransactionRow = Tables<"transactions">
+const LAST_SYNC_STORAGE_PREFIX = "ticzy_last_synced_at_"
+const BOOKS_SELECT =
+  "id, name, description, color, icon, is_default, is_deleted, updated_at"
+const TX_SELECT =
+  "id, book_id, transaction_date, description, amount, type, category, is_deleted, updated_at"
+
+interface CloudBookSlim {
+  id: string
+  name: string
+  description: string | null
+  color: number
+  icon: string
+  is_default: boolean
+  is_deleted: boolean | null
+  updated_at: string | null
+}
+
+interface CloudTxSlim {
+  id: string
+  book_id: string | null
+  transaction_date: string
+  description: string | null
+  amount: number
+  type: string
+  category: string
+  is_deleted: boolean | null
+  updated_at: string | null
+}
 
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -35,7 +61,31 @@ function intToColorHex(val: number | null | undefined): string {
   return `#${val.toString(16).padStart(6, "0").toUpperCase()}`
 }
 
-function mapCloudBookToAccountBook(row: CloudBookRow): AccountBook {
+export function getLastSyncedAt(userId: string): string | null {
+  try {
+    return localStorage.getItem(`${LAST_SYNC_STORAGE_PREFIX}${userId}`)
+  } catch {
+    return null
+  }
+}
+
+export function setLastSyncedAt(userId: string, iso: string): void {
+  try {
+    localStorage.setItem(`${LAST_SYNC_STORAGE_PREFIX}${userId}`, iso)
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearLastSyncedAt(userId: string): void {
+  try {
+    localStorage.removeItem(`${LAST_SYNC_STORAGE_PREFIX}${userId}`)
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function mapCloudBookToAccountBook(row: CloudBookSlim): AccountBook {
   return {
     id: row.id,
     label: row.name,
@@ -47,7 +97,7 @@ function mapCloudBookToAccountBook(row: CloudBookRow): AccountBook {
 }
 
 function mapCloudTxToTiczyTransaction(
-  row: CloudTransactionRow,
+  row: CloudTxSlim,
   fallbackBookId: string,
   validBookIds: Set<string>
 ): TiczyTransaction {
@@ -77,6 +127,23 @@ function mapCloudTxToTiczyTransaction(
 
 function sortTransactionsDesc(items: TiczyTransaction[]): TiczyTransaction[] {
   return [...items].sort((a, b) => b.dateIso.localeCompare(a.dateIso))
+}
+
+function computeNextSyncCursor(
+  bookRows: CloudBookSlim[],
+  txRows: CloudTxSlim[],
+  fallbackCursor?: string | null
+): string {
+  let maxIso = ""
+  for (const r of bookRows) {
+    if (r.updated_at && r.updated_at > maxIso) maxIso = r.updated_at
+  }
+  for (const r of txRows) {
+    if (r.updated_at && r.updated_at > maxIso) maxIso = r.updated_at
+  }
+  if (maxIso) return maxIso
+  if (fallbackCursor) return fallbackCursor
+  return new Date(Date.now() - 10_000).toISOString()
 }
 
 export function hasMeaningfulGuestData(
@@ -131,39 +198,56 @@ export async function inspectCloudAccountStatus(
   }
 }
 
-async function fetchAllCloudBooks(userId: string): Promise<CloudBookRow[]> {
-  const { data, error } = await supabase
+async function fetchCloudBooks(
+  userId: string,
+  sinceIso?: string | null
+): Promise<CloudBookSlim[]> {
+  let query = supabase
     .from("books")
-    .select("*")
+    .select(BOOKS_SELECT)
     .eq("user_id", userId)
-    .or("is_deleted.is.null,is_deleted.eq.false")
     .order("is_default", { ascending: false })
     .order("created_at", { ascending: true })
 
+  if (sinceIso) {
+    query = query.gte("updated_at", sinceIso)
+  } else {
+    query = query.or("is_deleted.is.null,is_deleted.eq.false")
+  }
+
+  const { data, error } = await query
   if (error) throw error
-  return data ?? []
+  return (data ?? []) as CloudBookSlim[]
 }
 
-async function fetchAllCloudTransactions(
-  userId: string
-): Promise<CloudTransactionRow[]> {
+async function fetchCloudTransactions(
+  userId: string,
+  sinceIso?: string | null
+): Promise<CloudTxSlim[]> {
   const pageSize = 1000
   let from = 0
-  const allRows: CloudTransactionRow[] = []
+  const allRows: CloudTxSlim[] = []
 
   while (true) {
-    const { data, error } = await supabase
+    let query = supabase
       .from("transactions")
-      .select("*")
+      .select(TX_SELECT)
       .eq("user_id", userId)
-      .or("is_deleted.is.null,is_deleted.eq.false")
       .order("transaction_date", { ascending: false })
+      .order("id", { ascending: true })
       .range(from, from + pageSize - 1)
 
+    if (sinceIso) {
+      query = query.gte("updated_at", sinceIso)
+    } else {
+      query = query.or("is_deleted.is.null,is_deleted.eq.false")
+    }
+
+    const { data, error } = await query
     if (error) throw error
     if (!data || data.length === 0) break
 
-    allRows.push(...data)
+    allRows.push(...(data as CloudTxSlim[]))
     if (data.length < pageSize) break
     from += pageSize
   }
@@ -227,9 +311,14 @@ export interface SyncResult {
   pushedBooksCount: number
   pushedTxCount: number
   pulledTxCount: number
+  isDelta: boolean
 }
 
-export async function syncMergeGuestAndCloud({
+/**
+ * Incremental delta sync: only pulls rows updated since `last_synced_at`
+ * and pushes local unsynced items. Falls back to full merge when no cursor exists.
+ */
+export async function syncDelta({
   userId,
   localBooks,
   localTransactions,
@@ -238,9 +327,127 @@ export async function syncMergeGuestAndCloud({
   localBooks: AccountBook[]
   localTransactions: TiczyTransaction[]
 }): Promise<SyncResult> {
+  const lastSyncedAt = getLastSyncedAt(userId)
+  if (!lastSyncedAt || localBooks.length === 0) {
+    return syncMergeGuestAndCloud({ userId, localBooks, localTransactions })
+  }
+
+  const [deltaBooks, deltaTxs, cloudStatus] = await Promise.all([
+    fetchCloudBooks(userId, lastSyncedAt),
+    fetchCloudTransactions(userId, lastSyncedAt),
+    inspectCloudAccountStatus(userId),
+  ])
+
+  const bookMap = new Map<string, AccountBook>(
+    localBooks.map((b) => [b.id, b])
+  )
+
+  for (const row of deltaBooks) {
+    if (row.is_deleted) {
+      bookMap.delete(row.id)
+    } else {
+      bookMap.set(row.id, mapCloudBookToAccountBook(row))
+    }
+  }
+
+  const mergedBooks = Array.from(bookMap.values())
+  if (mergedBooks.length === 0) {
+    mergedBooks.push({ ...ACCOUNTS[0], id: generateBookUuid(), isDefault: true })
+  }
+
+  const fallbackBookId =
+    mergedBooks.find((b) => b.isDefault)?.id ?? mergedBooks[0].id
+  const validBookIds = new Set(mergedBooks.map((b) => b.id))
+
+  const txMap = new Map<string, TiczyTransaction>(
+    localTransactions.map((tx) => [tx.id, tx])
+  )
+
+  for (const row of deltaTxs) {
+    const existingLocal = txMap.get(row.id)
+    if (row.is_deleted) {
+      if (!existingLocal || existingLocal.synced) {
+        txMap.delete(row.id)
+      }
+      continue
+    }
+    // Keep unsynced local edits until pushed
+    if (existingLocal && !existingLocal.synced) continue
+    txMap.set(
+      row.id,
+      mapCloudTxToTiczyTransaction(row, fallbackBookId, validBookIds)
+    )
+  }
+
+  const txToPush: TiczyTransaction[] = []
+  for (const [id, tx] of txMap.entries()) {
+    if (!tx.synced) {
+      const normalized: TiczyTransaction = {
+        ...tx,
+        id: ensureUuid(id),
+        accountId: validBookIds.has(tx.accountId)
+          ? tx.accountId
+          : fallbackBookId,
+        synced: true,
+      }
+      txToPush.push(normalized)
+      txMap.set(id, normalized)
+    }
+  }
+
+  await upsertTransactionsToCloud(userId, txToPush)
+
+  // If local count is still behind cloud (e.g. clock skew or missed rows), do a full pull
+  if (
+    txMap.size < cloudStatus.cloudTransactionCount ||
+    mergedBooks.length < cloudStatus.cloudBookCount
+  ) {
+    return syncMergeGuestAndCloud({
+      userId,
+      localBooks: mergedBooks,
+      localTransactions: Array.from(txMap.values()),
+      forceFullPull: true,
+    })
+  }
+
+  setLastSyncedAt(
+    userId,
+    computeNextSyncCursor(deltaBooks, deltaTxs, lastSyncedAt)
+  )
+
+  return {
+    books: mergedBooks,
+    transactions: sortTransactionsDesc(Array.from(txMap.values())),
+    pushedBooksCount: 0,
+    pushedTxCount: txToPush.length,
+    pulledTxCount: deltaTxs.length,
+    isDelta: true,
+  }
+}
+
+export async function syncMergeGuestAndCloud({
+  userId,
+  localBooks,
+  localTransactions,
+  forceFullPull = false,
+}: {
+  userId: string
+  localBooks: AccountBook[]
+  localTransactions: TiczyTransaction[]
+  forceFullPull?: boolean
+}): Promise<SyncResult> {
+  const existingCursor = getLastSyncedAt(userId)
+  if (
+    !forceFullPull &&
+    existingCursor &&
+    localTransactions.some((t) => t.synced)
+  ) {
+    return syncDelta({ userId, localBooks, localTransactions })
+  }
+
   const [cloudBookRows, cloudTxRows] = await Promise.all([
-    fetchAllCloudBooks(userId),
-    fetchAllCloudTransactions(userId),
+    fetchCloudBooks(userId),
+    fetchCloudTransactions(userId),
   ])
 
   const mergedBooks: AccountBook[] = cloudBookRows.map(
@@ -276,7 +483,6 @@ export async function syncMergeGuestAndCloud({
       continue
     }
 
-    // Generate a unique UUID for DEFAULT_BOOK_ID so it never collides across users
     const targetId =
       localBook.id === DEFAULT_BOOK_ID
         ? generateBookUuid()
@@ -340,6 +546,7 @@ export async function syncMergeGuestAndCloud({
 
   await upsertBooksToCloud(userId, booksToPush)
   await upsertTransactionsToCloud(userId, txToPush)
+  setLastSyncedAt(userId, computeNextSyncCursor(cloudBookRows, cloudTxRows))
 
   return {
     books: mergedBooks,
@@ -347,13 +554,14 @@ export async function syncMergeGuestAndCloud({
     pushedBooksCount: booksToPush.length,
     pushedTxCount: txToPush.length,
     pulledTxCount: cloudTxRows.length,
+    isDelta: false,
   }
 }
 
 export async function syncUseCloudOnly(userId: string): Promise<SyncResult> {
   const [cloudBookRows, cloudTxRows] = await Promise.all([
-    fetchAllCloudBooks(userId),
-    fetchAllCloudTransactions(userId),
+    fetchCloudBooks(userId),
+    fetchCloudTransactions(userId),
   ])
 
   const books: AccountBook[] = cloudBookRows.map(mapCloudBookToAccountBook)
@@ -379,11 +587,96 @@ export async function syncUseCloudOnly(userId: string): Promise<SyncResult> {
     )
   )
 
+  setLastSyncedAt(userId, computeNextSyncCursor(cloudBookRows, cloudTxRows))
+
   return {
     books,
     transactions,
     pushedBooksCount: booksToPush.length,
     pushedTxCount: 0,
     pulledTxCount: cloudTxRows.length,
+    isDelta: false,
   }
+}
+
+export async function pushSingleTransactionToCloud(
+  userId: string,
+  tx: TiczyTransaction
+): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false
+  const { error } = await supabase.from("transactions").upsert(
+    {
+      id: ensureUuid(tx.id),
+      user_id: userId,
+      book_id: tx.accountId,
+      transaction_date: tx.dateIso,
+      description: tx.title,
+      amount: tx.amount,
+      type: tx.type,
+      category: toBackupCategory(tx.category),
+      is_deleted: false,
+    },
+    { onConflict: "id" }
+  )
+  return !error
+}
+
+export async function softDeleteTransactionsInCloud(
+  userId: string,
+  ids: string[]
+): Promise<boolean> {
+  if (!isSupabaseConfigured() || ids.length === 0) return false
+  const { error } = await supabase
+    .from("transactions")
+    .update({ is_deleted: true })
+    .eq("user_id", userId)
+    .in("id", ids)
+  return !error
+}
+
+export async function pushSingleBookToCloud(
+  userId: string,
+  book: AccountBook
+): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false
+  const { error } = await supabase.from("books").upsert(
+    {
+      id: ensureUuid(book.id),
+      user_id: userId,
+      name: book.label,
+      description: book.description ?? null,
+      color: colorHexToInt(book.color),
+      icon: book.icon ?? "wallet",
+      is_default: Boolean(book.isDefault),
+      is_deleted: false,
+    },
+    { onConflict: "id" }
+  )
+  return !error
+}
+
+export async function softDeleteBookInCloud(
+  userId: string,
+  bookId: string
+): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false
+  const { error } = await supabase
+    .from("books")
+    .update({ is_deleted: true })
+    .eq("user_id", userId)
+    .eq("id", bookId)
+  return !error
+}
+
+export async function clearBookTransactionsInCloud(
+  userId: string,
+  bookId: string
+): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false
+  const { error } = await supabase
+    .from("transactions")
+    .update({ is_deleted: true })
+    .eq("user_id", userId)
+    .eq("book_id", bookId)
+  return !error
 }

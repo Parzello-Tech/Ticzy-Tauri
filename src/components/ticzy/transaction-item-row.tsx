@@ -6,6 +6,8 @@ import {
   IconCar,
   IconCash,
   IconCheckbox,
+  IconCloudCheck,
+  IconCloudOff,
   IconCoffee,
   IconDeviceDesktop,
   IconDots,
@@ -236,9 +238,30 @@ export function TransactionItemRow({
           <span className="truncate text-sm font-medium leading-snug text-foreground">
             {tx.title}
           </span>
-          <span className="text-[11px] text-muted-foreground">
-            {tx.dateLabel}
-          </span>
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] text-muted-foreground">
+              {tx.dateLabel}
+            </span>
+            <span
+              className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-none ${
+                tx.synced
+                  ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
+                  : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+              }`}
+            >
+              {tx.synced ? (
+                <>
+                  <IconCloudCheck className="size-2.5" />
+                  <span>Tersinkron</span>
+                </>
+              ) : (
+                <>
+                  <IconCloudOff className="size-2.5" />
+                  <span>Belum sinkron</span>
+                </>
+              )}
+            </span>
+          </div>
         </div>
       </div>
 

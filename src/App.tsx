@@ -15,8 +15,16 @@ import {
   supabase,
 } from "@/lib/supabase"
 import {
+  clearBookTransactionsInCloud,
+  clearLastSyncedAt,
+  getLastSyncedAt,
   hasMeaningfulGuestData,
   inspectCloudAccountStatus,
+  pushSingleBookToCloud,
+  pushSingleTransactionToCloud,
+  softDeleteBookInCloud,
+  softDeleteTransactionsInCloud,
+  syncDelta,
   syncMergeGuestAndCloud,
   syncUseCloudOnly,
 } from "@/lib/supabase-sync"
@@ -30,7 +38,6 @@ import {
 } from "@/components/ticzy/import-export-view"
 import { ManageBooksView } from "@/components/ticzy/manage-books-view"
 import { MobileBottomNav } from "@/components/ticzy/mobile-bottom-nav"
-import { MonthlyCashflowChart } from "@/components/ticzy/monthly-cashflow-chart"
 import { OnboardingView } from "@/components/ticzy/onboarding-view"
 import { PeriodFilter } from "@/components/ticzy/period-filter"
 import { ProfileView } from "@/components/ticzy/profile-view"
@@ -48,8 +55,9 @@ import {
   dbClearBookTransactions,
   dbDeleteBook,
   dbInsertTransaction,
-  dbReplaceAllBooks,
-  dbReplaceAllTransactions,
+  dbMarkTransactionsSynced,
+  dbReplaceAllSyncedData,
+  dbResetToGuestFresh,
   dbRestoreTransactions,
   dbSoftDeleteTransactions,
   dbUpdateBook,
@@ -206,6 +214,14 @@ export function App() {
         if (!active) return
         setBooks(data.books)
         setTransactions(data.transactions)
+        setSelectedAccount((prev) => {
+          if (data.books.some((b) => b.id === prev)) return prev
+          return (
+            data.books.find((b) => b.isDefault)?.id ??
+            data.books[0]?.id ??
+            DEFAULT_BOOK_ID
+          )
+        })
         setDbReady(true)
       })
       .catch((err) => {
@@ -259,11 +275,8 @@ export function App() {
           DEFAULT_BOOK_ID
         )
       })
-      void dbReplaceAllBooks(nextBooks, userId).catch((err) =>
-        console.error("SQLite replace books error:", err)
-      )
-      void dbReplaceAllTransactions(nextTransactions).catch((err) =>
-        console.error("SQLite replace transactions error:", err)
+      void dbReplaceAllSyncedData(nextBooks, nextTransactions, userId).catch(
+        (err) => console.error("SQLite replace synced data error:", err)
       )
     },
     []
@@ -277,6 +290,27 @@ export function App() {
     checkedSyncForUserRef.current = authUser.id
 
     let active = true
+    const existingCursor = getLastSyncedAt(authUser.id)
+    if (existingCursor && books.length > 0) {
+      syncDelta({
+        userId: authUser.id,
+        localBooks: books,
+        localTransactions: transactions,
+      })
+        .then((result) => {
+          if (!active) return
+          if (result.pushedTxCount > 0 || result.pulledTxCount > 0) {
+            applySyncedData(authUser.id, result.books, result.transactions)
+          }
+        })
+        .catch((err) => {
+          console.warn("Delta sync gagal:", err)
+        })
+      return () => {
+        active = false
+      }
+    }
+
     const hasGuestData = hasMeaningfulGuestData(books, transactions)
     const hasUnsynced = transactions.some((t) => !t.synced)
 
@@ -431,11 +465,27 @@ export function App() {
     )
   }, [periodTransactions])
 
+  const markTransactionsSyncedLocal = React.useCallback((ids: string[]) => {
+    if (ids.length === 0) return
+    const idSet = new Set(ids)
+    setTransactions((prev) =>
+      prev.map((tx) => (idSet.has(tx.id) ? { ...tx, synced: true } : tx))
+    )
+    void dbMarkTransactionsSynced(ids).catch((err) =>
+      console.error("SQLite mark synced error:", err)
+    )
+  }, [])
+
   const handleAddTransaction = (newTx: TiczyTransaction) => {
     setTransactions((prev) => [newTx, ...prev])
     void dbInsertTransaction(newTx).catch((err) =>
       console.error("SQLite insert error:", err)
     )
+    if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+      void pushSingleTransactionToCloud(authUser.id, newTx).then((ok) => {
+        if (ok) markTransactionsSyncedLocal([newTx.id])
+      })
+    }
   }
 
   const handleUpdateTransaction = (updatedTx: TiczyTransaction) => {
@@ -446,6 +496,11 @@ export function App() {
     void dbUpdateTransaction(updatedTx).catch((err) =>
       console.error("SQLite update error:", err)
     )
+    if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+      void pushSingleTransactionToCloud(authUser.id, updatedTx).then((ok) => {
+        if (ok) markTransactionsSyncedLocal([updatedTx.id])
+      })
+    }
   }
 
   const handleDeleteTransaction = (targetTx: TiczyTransaction) => {
@@ -453,6 +508,9 @@ export function App() {
     void dbSoftDeleteTransactions([targetTx.id]).catch((err) =>
       console.error("SQLite delete error:", err)
     )
+    if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+      void softDeleteTransactionsInCloud(authUser.id, [targetTx.id])
+    }
     toast.success(`Transaksi "${targetTx.title}" dihapus.`, {
       action: {
         label: "Urungkan",
@@ -461,6 +519,13 @@ export function App() {
           void dbRestoreTransactions([targetTx.id]).catch((err) =>
             console.error("SQLite restore error:", err)
           )
+          if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+            void pushSingleTransactionToCloud(authUser.id, targetTx).then(
+              (ok) => {
+                if (ok) markTransactionsSyncedLocal([targetTx.id])
+              }
+            )
+          }
         },
       },
     })
@@ -473,6 +538,9 @@ export function App() {
     void dbSoftDeleteTransactions(ids).catch((err) =>
       console.error("SQLite bulk delete error:", err)
     )
+    if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+      void softDeleteTransactionsInCloud(authUser.id, ids)
+    }
     toast.success(`${removed.length} transaksi berhasil dihapus.`, {
       action: {
         label: "Urungkan",
@@ -481,6 +549,15 @@ export function App() {
           void dbRestoreTransactions(ids).catch((err) =>
             console.error("SQLite bulk restore error:", err)
           )
+          if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+            for (const item of removed) {
+              void pushSingleTransactionToCloud(authUser.id, item).then(
+                (ok) => {
+                  if (ok) markTransactionsSyncedLocal([item.id])
+                }
+              )
+            }
+          }
         },
       },
     })
@@ -500,7 +577,7 @@ export function App() {
           tx.title.trim().toLowerCase() === normalized
         ) {
           updatedCount += 1
-          return { ...tx, category: newCategory }
+          return { ...tx, category: newCategory, synced: false }
         }
         return tx
       })
@@ -692,6 +769,9 @@ export function App() {
     void dbAddBook(newBook).catch((err) =>
       console.error("SQLite add book error:", err)
     )
+    if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+      void pushSingleBookToCloud(authUser.id, newBook)
+    }
     toast.success(`Buku "${newBook.label}" berhasil ditambahkan.`)
   }
 
@@ -702,6 +782,9 @@ export function App() {
     void dbUpdateBook(updatedBook).catch((err) =>
       console.error("SQLite update book error:", err)
     )
+    if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+      void pushSingleBookToCloud(authUser.id, updatedBook)
+    }
     toast.success(`Buku "${updatedBook.label}" berhasil diperbarui.`)
   }
 
@@ -719,6 +802,9 @@ export function App() {
     void dbDeleteBook(id).catch((err) =>
       console.error("SQLite delete book error:", err)
     )
+    if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+      void softDeleteBookInCloud(authUser.id, id)
+    }
     toast.success(
       `Buku "${target ? target.label : id}" dihapus.`
     )
@@ -731,6 +817,9 @@ export function App() {
     void dbClearBookTransactions(id).catch((err) =>
       console.error("SQLite clear book error:", err)
     )
+    if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+      void clearBookTransactionsInCloud(authUser.id, id)
+    }
     toast.success(
       `Buku "${target ? target.label : id}" dikosongkan (${clearedCount} transaksi dihapus).`
     )
@@ -784,7 +873,8 @@ export function App() {
   }
 
   const handleLogout = async () => {
-    if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+    const wasAuthenticatedAccount = Boolean(authUser && !authUser.isGuest)
+    if (wasAuthenticatedAccount && isSupabaseConfigured()) {
       try {
         await supabase.auth.signOut()
       } catch {
@@ -795,6 +885,15 @@ export function App() {
       localStorage.removeItem(AUTH_SESSION_STORAGE_KEY)
     } catch {
       // ignore storage errors
+    }
+    if (wasAuthenticatedAccount && authUser) {
+      clearLastSyncedAt(authUser.id)
+      setBooks(ACCOUNTS)
+      setTransactions(INITIAL_TRANSACTIONS)
+      setSelectedAccount(DEFAULT_BOOK_ID)
+      void dbResetToGuestFresh().catch((err) =>
+        console.error("SQLite reset guest error:", err)
+      )
     }
     setAuthUser(null)
     setActiveTab("beranda")
@@ -1029,7 +1128,7 @@ export function App() {
                 />
               ) : activeTab === "beranda" ? (
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-                  {/* Left Column: Balance + Cashflow Chart (sticky on desktop) */}
+                  {/* Left Column: Balance + Embedded Cashflow (sticky on desktop) */}
                   <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:col-span-5">
                     <BalanceHeroCard
                       books={books}
@@ -1040,13 +1139,17 @@ export function App() {
                         setSettingsOpen(false)
                         setBooksOpen(true)
                       }}
+                      onOpenShare={() => {
+                        setDetailTitle(null)
+                        setSettingsOpen(false)
+                        setBooksOpen(false)
+                        setImportExportOpen(false)
+                        setSyncOpen(false)
+                        setShareOpen(true)
+                      }}
                       totalIncome={totalIncome}
                       totalExpense={totalExpense}
-                    />
-
-                    <MonthlyCashflowChart
                       transactions={transactions}
-                      selectedAccount={selectedAccount}
                       selectedPeriod={selectedPeriod}
                     />
                   </div>
@@ -1201,7 +1304,7 @@ export function App() {
         )}
       </ResponsiveDialog>
 
-      <Toaster />
+      <Toaster position="top-center" />
     </TooltipProvider>
   )
 }
