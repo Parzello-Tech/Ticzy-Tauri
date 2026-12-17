@@ -15,6 +15,7 @@ import { isSupabaseConfigured, supabase } from "@/lib/supabase"
 import type { TablesInsert } from "@/types/supabase"
 
 const LAST_SYNC_STORAGE_PREFIX = "ticzy_last_synced_at_"
+const PENDING_DELETE_STORAGE_PREFIX = "ticzy_pending_deletes_"
 const BOOKS_SELECT =
   "id, name, description, color, icon, is_default, is_deleted, updated_at"
 const TX_SELECT =
@@ -82,6 +83,88 @@ export function clearLastSyncedAt(userId: string): void {
     localStorage.removeItem(`${LAST_SYNC_STORAGE_PREFIX}${userId}`)
   } catch {
     // ignore storage errors
+  }
+}
+
+interface PendingDeletes {
+  txIds: string[]
+  bookIds: string[]
+}
+
+export function getPendingDeletes(userId: string): PendingDeletes {
+  try {
+    const raw = localStorage.getItem(`${PENDING_DELETE_STORAGE_PREFIX}${userId}`)
+    if (!raw) return { txIds: [], bookIds: [] }
+    const parsed = JSON.parse(raw) as Partial<PendingDeletes>
+    return {
+      txIds: Array.isArray(parsed.txIds) ? parsed.txIds : [],
+      bookIds: Array.isArray(parsed.bookIds) ? parsed.bookIds : [],
+    }
+  } catch {
+    return { txIds: [], bookIds: [] }
+  }
+}
+
+function savePendingDeletes(userId: string, data: PendingDeletes): void {
+  try {
+    localStorage.setItem(
+      `${PENDING_DELETE_STORAGE_PREFIX}${userId}`,
+      JSON.stringify(data)
+    )
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function addPendingTxDeletes(userId: string, ids: string[]): void {
+  if (ids.length === 0) return
+  const current = getPendingDeletes(userId)
+  const merged = Array.from(new Set([...current.txIds, ...ids]))
+  savePendingDeletes(userId, { ...current, txIds: merged })
+}
+
+export function removePendingTxDeletes(userId: string, ids: string[]): void {
+  if (ids.length === 0) return
+  const removeSet = new Set(ids)
+  const current = getPendingDeletes(userId)
+  savePendingDeletes(userId, {
+    ...current,
+    txIds: current.txIds.filter((id) => !removeSet.has(id)),
+  })
+}
+
+export function addPendingBookDelete(userId: string, bookId: string): void {
+  const current = getPendingDeletes(userId)
+  const merged = Array.from(new Set([...current.bookIds, bookId]))
+  savePendingDeletes(userId, { ...current, bookIds: merged })
+}
+
+export function removePendingBookDelete(userId: string, bookId: string): void {
+  const current = getPendingDeletes(userId)
+  savePendingDeletes(userId, {
+    ...current,
+    bookIds: current.bookIds.filter((id) => id !== bookId),
+  })
+}
+
+export function clearPendingDeletes(userId: string): void {
+  try {
+    localStorage.removeItem(`${PENDING_DELETE_STORAGE_PREFIX}${userId}`)
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function flushPendingDeletes(userId: string): Promise<void> {
+  if (!isSupabaseConfigured()) return
+  const pending = getPendingDeletes(userId)
+  if (pending.txIds.length > 0) {
+    const ok = await softDeleteTransactionsInCloud(userId, pending.txIds)
+    if (ok) removePendingTxDeletes(userId, pending.txIds)
+  }
+  for (const bookId of pending.bookIds) {
+    const ok = await softDeleteBookInCloud(userId, bookId)
+    if (ok) removePendingBookDelete(userId, bookId)
   }
 }
 
@@ -332,6 +415,11 @@ export async function syncDelta({
     return syncMergeGuestAndCloud({ userId, localBooks, localTransactions })
   }
 
+  await flushPendingDeletes(userId)
+  const remainingDeletes = getPendingDeletes(userId)
+  const blockedTxIds = new Set(remainingDeletes.txIds)
+  const blockedBookIds = new Set(remainingDeletes.bookIds)
+
   const [deltaBooks, deltaTxs, cloudStatus] = await Promise.all([
     fetchCloudBooks(userId, lastSyncedAt),
     fetchCloudTransactions(userId, lastSyncedAt),
@@ -343,7 +431,7 @@ export async function syncDelta({
   )
 
   for (const row of deltaBooks) {
-    if (row.is_deleted) {
+    if (row.is_deleted || blockedBookIds.has(row.id)) {
       bookMap.delete(row.id)
     } else {
       bookMap.set(row.id, mapCloudBookToAccountBook(row))
@@ -365,7 +453,7 @@ export async function syncDelta({
 
   for (const row of deltaTxs) {
     const existingLocal = txMap.get(row.id)
-    if (row.is_deleted) {
+    if (row.is_deleted || blockedTxIds.has(row.id)) {
       if (!existingLocal || existingLocal.synced) {
         txMap.delete(row.id)
       }
@@ -445,14 +533,19 @@ export async function syncMergeGuestAndCloud({
     return syncDelta({ userId, localBooks, localTransactions })
   }
 
+  await flushPendingDeletes(userId)
+  const remainingDeletes = getPendingDeletes(userId)
+  const blockedTxIds = new Set(remainingDeletes.txIds)
+  const blockedBookIds = new Set(remainingDeletes.bookIds)
+
   const [cloudBookRows, cloudTxRows] = await Promise.all([
     fetchCloudBooks(userId),
     fetchCloudTransactions(userId),
   ])
 
-  const mergedBooks: AccountBook[] = cloudBookRows.map(
-    mapCloudBookToAccountBook
-  )
+  const mergedBooks: AccountBook[] = cloudBookRows
+    .filter((row) => !blockedBookIds.has(row.id))
+    .map(mapCloudBookToAccountBook)
   const booksToPush: AccountBook[] = []
   const bookIdMap = new Map<string, string>()
 
@@ -514,6 +607,7 @@ export async function syncMergeGuestAndCloud({
 
   const txMap = new Map<string, TiczyTransaction>()
   for (const row of cloudTxRows) {
+    if (blockedTxIds.has(row.id)) continue
     const mapped = mapCloudTxToTiczyTransaction(
       row,
       resolvedDefaultBookId,

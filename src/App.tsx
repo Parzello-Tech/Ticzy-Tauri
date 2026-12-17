@@ -15,13 +15,18 @@ import {
   supabase,
 } from "@/lib/supabase"
 import {
+  addPendingBookDelete,
+  addPendingTxDeletes,
   clearBookTransactionsInCloud,
   clearLastSyncedAt,
+  clearPendingDeletes,
   getLastSyncedAt,
   hasMeaningfulGuestData,
   inspectCloudAccountStatus,
   pushSingleBookToCloud,
   pushSingleTransactionToCloud,
+  removePendingBookDelete,
+  removePendingTxDeletes,
   softDeleteBookInCloud,
   softDeleteTransactionsInCloud,
   syncDelta,
@@ -160,6 +165,12 @@ export function App() {
               } catch {
                 // ignore storage errors
               }
+              clearLastSyncedAt(prev.id)
+              clearPendingDeletes(prev.id)
+              setBooks(ACCOUNTS)
+              setTransactions(INITIAL_TRANSACTIONS)
+              setSelectedAccount(DEFAULT_BOOK_ID)
+              void dbResetToGuestFresh().catch(() => {})
               return null
             }
             return prev
@@ -196,6 +207,16 @@ export function App() {
           } catch {
             // ignore storage errors
           }
+          if (prev?.id) {
+            clearLastSyncedAt(prev.id)
+            clearPendingDeletes(prev.id)
+          }
+          checkedSyncForUserRef.current = null
+          setMergePrompt(null)
+          setBooks(ACCOUNTS)
+          setTransactions(INITIAL_TRANSACTIONS)
+          setSelectedAccount(DEFAULT_BOOK_ID)
+          void dbResetToGuestFresh().catch(() => {})
           return null
         })
       }
@@ -509,7 +530,11 @@ export function App() {
       console.error("SQLite delete error:", err)
     )
     if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
-      void softDeleteTransactionsInCloud(authUser.id, [targetTx.id])
+      const uid = authUser.id
+      addPendingTxDeletes(uid, [targetTx.id])
+      void softDeleteTransactionsInCloud(uid, [targetTx.id]).then((ok) => {
+        if (ok) removePendingTxDeletes(uid, [targetTx.id])
+      })
     }
     toast.success(`Transaksi "${targetTx.title}" dihapus.`, {
       action: {
@@ -520,11 +545,11 @@ export function App() {
             console.error("SQLite restore error:", err)
           )
           if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
-            void pushSingleTransactionToCloud(authUser.id, targetTx).then(
-              (ok) => {
-                if (ok) markTransactionsSyncedLocal([targetTx.id])
-              }
-            )
+            const uid = authUser.id
+            removePendingTxDeletes(uid, [targetTx.id])
+            void pushSingleTransactionToCloud(uid, targetTx).then((ok) => {
+              if (ok) markTransactionsSyncedLocal([targetTx.id])
+            })
           }
         },
       },
@@ -539,7 +564,11 @@ export function App() {
       console.error("SQLite bulk delete error:", err)
     )
     if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
-      void softDeleteTransactionsInCloud(authUser.id, ids)
+      const uid = authUser.id
+      addPendingTxDeletes(uid, ids)
+      void softDeleteTransactionsInCloud(uid, ids).then((ok) => {
+        if (ok) removePendingTxDeletes(uid, ids)
+      })
     }
     toast.success(`${removed.length} transaksi berhasil dihapus.`, {
       action: {
@@ -550,12 +579,12 @@ export function App() {
             console.error("SQLite bulk restore error:", err)
           )
           if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+            const uid = authUser.id
+            removePendingTxDeletes(uid, ids)
             for (const item of removed) {
-              void pushSingleTransactionToCloud(authUser.id, item).then(
-                (ok) => {
-                  if (ok) markTransactionsSyncedLocal([item.id])
-                }
-              )
+              void pushSingleTransactionToCloud(uid, item).then((ok) => {
+                if (ok) markTransactionsSyncedLocal([item.id])
+              })
             }
           }
         },
@@ -803,7 +832,11 @@ export function App() {
       console.error("SQLite delete book error:", err)
     )
     if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
-      void softDeleteBookInCloud(authUser.id, id)
+      const uid = authUser.id
+      addPendingBookDelete(uid, id)
+      void softDeleteBookInCloud(uid, id).then((ok) => {
+        if (ok) removePendingBookDelete(uid, id)
+      })
     }
     toast.success(
       `Buku "${target ? target.label : id}" dihapus.`
@@ -812,13 +845,20 @@ export function App() {
 
   const handleClearBook = (id: AccountId) => {
     const target = books.find((b) => b.id === id)
-    const clearedCount = transactions.filter((t) => t.accountId === id).length
+    const clearedIds = transactions
+      .filter((t) => t.accountId === id)
+      .map((t) => t.id)
+    const clearedCount = clearedIds.length
     setTransactions((prev) => prev.filter((t) => t.accountId !== id))
     void dbClearBookTransactions(id).catch((err) =>
       console.error("SQLite clear book error:", err)
     )
     if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
-      void clearBookTransactionsInCloud(authUser.id, id)
+      const uid = authUser.id
+      addPendingTxDeletes(uid, clearedIds)
+      void clearBookTransactionsInCloud(uid, id).then((ok) => {
+        if (ok) removePendingTxDeletes(uid, clearedIds)
+      })
     }
     toast.success(
       `Buku "${target ? target.label : id}" dikosongkan (${clearedCount} transaksi dihapus).`
@@ -888,6 +928,7 @@ export function App() {
     }
     if (wasAuthenticatedAccount && authUser) {
       clearLastSyncedAt(authUser.id)
+      clearPendingDeletes(authUser.id)
       setBooks(ACCOUNTS)
       setTransactions(INITIAL_TRANSACTIONS)
       setSelectedAccount(DEFAULT_BOOK_ID)
