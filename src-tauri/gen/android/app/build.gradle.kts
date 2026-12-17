@@ -23,7 +23,7 @@ val keystoreProperties = Properties().apply {
 
 android {
     compileSdk = 37
-    namespace = "com.parzello.ticzy_tauri"
+    namespace = "com.parzello.ticzy.finance"
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "com.parzello.ticzy.finance"

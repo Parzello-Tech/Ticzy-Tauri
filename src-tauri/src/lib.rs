@@ -34,12 +34,16 @@ fn send_http_response(mut stream: std::net::TcpStream, status: &str, content_typ
     let _ = stream.flush();
 }
 
+#[cfg(desktop)]
 fn focus_main_window(app: &tauri::AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.unminimize();
         let _ = win.set_focus();
     }
 }
+
+#[cfg(not(desktop))]
+fn focus_main_window(_app: &tauri::AppHandle) {}
 
 fn read_http_request(stream: &mut std::net::TcpStream) -> Option<String> {
     let mut data = Vec::with_capacity(4096);

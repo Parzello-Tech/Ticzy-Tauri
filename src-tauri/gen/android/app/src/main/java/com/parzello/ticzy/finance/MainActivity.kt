@@ -1,4 +1,4 @@
-package com.parzello.ticzy_tauri
+package com.parzello.ticzy.finance
 
 import android.content.ContentValues
 import android.content.Intent
