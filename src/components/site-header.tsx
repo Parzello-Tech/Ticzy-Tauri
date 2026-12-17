@@ -1,7 +1,9 @@
 import {
+  IconCloud,
   IconLogin,
   IconLogout,
   IconMoon,
+  IconRefresh,
   IconSun,
   IconUser,
 } from "@tabler/icons-react"
@@ -21,17 +23,32 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
+import { cn } from "@/lib/utils"
 
 interface SiteHeaderProps {
   authUser?: AuthUser | null
   onLogout?: () => void
   onOpenProfile?: () => void
+  syncing?: boolean
+  isCloudUser?: boolean
+  isOnline?: boolean
+  autoSyncEnabled?: boolean
+  unsyncedCount?: number
+  onManualSync?: () => void
+  onToggleAutoSync?: () => void
 }
 
 export function SiteHeader({
   authUser,
   onLogout,
   onOpenProfile,
+  syncing = false,
+  isCloudUser = false,
+  isOnline = true,
+  autoSyncEnabled = true,
+  unsyncedCount = 0,
+  onManualSync,
+  onToggleAutoSync,
 }: SiteHeaderProps) {
   const { resolvedTheme, setTheme } = useTheme()
   const isDark = resolvedTheme === "dark"
@@ -65,6 +82,40 @@ export function SiteHeader({
         </h1>
 
         <div className="flex items-center gap-2">
+          {isCloudUser && (
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              disabled={syncing || !isOnline}
+              onClick={() => onManualSync?.()}
+              aria-label="Sinkronkan data cloud"
+              title={
+                !isOnline
+                  ? "Offline • menunggu koneksi"
+                  : unsyncedCount > 0
+                    ? `${unsyncedCount} perubahan belum tersinkron • Klik untuk sinkron`
+                    : "Sinkronkan data cloud"
+              }
+              className="relative hidden size-10 rounded-full border-border/80 md:inline-flex md:size-9"
+            >
+              <IconRefresh
+                className={cn(
+                  "size-4.5 md:size-4",
+                  syncing && "animate-spin text-primary"
+                )}
+              />
+              {(!isOnline || unsyncedCount > 0) && !syncing && (
+                <span
+                  className={cn(
+                    "absolute top-1.5 right-1.5 size-2 rounded-full ring-2 ring-background",
+                    !isOnline ? "bg-muted-foreground" : "bg-amber-500"
+                  )}
+                />
+              )}
+            </Button>
+          )}
+
           <Button
             type="button"
             size="icon"
@@ -109,6 +160,14 @@ export function SiteHeader({
                   <IconUser className="size-4" />
                   <span>Profil</span>
                 </DropdownMenuItem>
+                {isCloudUser && (
+                  <DropdownMenuItem onClick={() => onToggleAutoSync?.()}>
+                    <IconCloud className="size-4" />
+                    <span>
+                      Auto-sinkron: {autoSyncEnabled ? "ON" : "OFF"}
+                    </span>
+                  </DropdownMenuItem>
+                )}
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   variant={isGuest ? "default" : "destructive"}

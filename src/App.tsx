@@ -54,6 +54,8 @@ import { MobileBottomNav } from "@/components/ticzy/mobile-bottom-nav"
 import { OnboardingView } from "@/components/ticzy/onboarding-view"
 import { PeriodFilter } from "@/components/ticzy/period-filter"
 import { ProfileView } from "@/components/ticzy/profile-view"
+import { PullToRefresh } from "@/components/ticzy/pull-to-refresh"
+import { useAutoSync } from "@/hooks/use-auto-sync"
 import { ResponsiveDialog } from "@/components/ticzy/responsive-dialog"
 import { SettingsView } from "@/components/ticzy/settings-view"
 import { ShareFinanceView } from "@/components/ticzy/share-finance-view"
@@ -1191,6 +1193,35 @@ export function App() {
     }
   }
 
+  const isChildPage = Boolean(
+    shareOpen ||
+      syncOpen ||
+      trashOpen ||
+      importExportOpen ||
+      booksOpen ||
+      settingsOpen ||
+      detailTitle ||
+      selectedCategoryDetail
+  )
+
+  const {
+    autoSyncEnabled,
+    toggleAutoSync,
+    syncing: autoSyncing,
+    isOnline,
+    isCloudUser,
+    unsyncedCount,
+    triggerManualSync,
+  } = useAutoSync({
+    dbReady,
+    authUser,
+    books,
+    transactions,
+    activeTab,
+    isChildPage,
+    onSyncApplied: applySyncedData,
+  })
+
   if (authChecking) {
     return (
       <TooltipProvider>
@@ -1229,17 +1260,6 @@ export function App() {
       </TooltipProvider>
     )
   }
-
-  const isChildPage = Boolean(
-    shareOpen ||
-      syncOpen ||
-      trashOpen ||
-      importExportOpen ||
-      booksOpen ||
-      settingsOpen ||
-      detailTitle ||
-      selectedCategoryDetail
-  )
 
   return (
     <TooltipProvider>
@@ -1312,6 +1332,13 @@ export function App() {
               authUser={authUser}
               onLogout={handleLogout}
               onOpenProfile={() => handleSelectTab("profil")}
+              syncing={autoSyncing}
+              isCloudUser={isCloudUser}
+              isOnline={isOnline}
+              autoSyncEnabled={autoSyncEnabled}
+              unsyncedCount={unsyncedCount}
+              onManualSync={() => void triggerManualSync()}
+              onToggleAutoSync={() => toggleAutoSync()}
             />
           )}
 
@@ -1401,54 +1428,59 @@ export function App() {
                   onDelete={handleDeleteTransaction}
                 />
               ) : activeTab === "beranda" ? (
-                <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
-                  {/* Left Column: Balance + Embedded Cashflow (sticky on desktop) */}
-                  <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:col-span-5">
-                    <BalanceHeroCard
-                      books={books}
-                      selectedAccount={selectedAccount}
-                      onSelectAccount={setSelectedAccount}
-                      onOpenManageBooks={() => {
-                        setDetailTitle(null)
-                        setSettingsOpen(false)
-                        setBooksOpen(true)
-                      }}
-                      onOpenShare={() => {
-                        setDetailTitle(null)
-                        setSettingsOpen(false)
-                        setBooksOpen(false)
-                        setImportExportOpen(false)
-                        setSyncOpen(false)
-                        setShareOpen(true)
-                      }}
-                      totalIncome={totalIncome}
-                      totalExpense={totalExpense}
-                      transactions={transactions}
-                      selectedPeriod={selectedPeriod}
-                    />
-                  </div>
+                <PullToRefresh
+                  onRefresh={triggerManualSync}
+                  syncing={autoSyncing}
+                >
+                  <div className="grid grid-cols-1 gap-5 lg:grid-cols-12 lg:items-start">
+                    {/* Left Column: Balance + Embedded Cashflow (sticky on desktop) */}
+                    <div className="flex flex-col gap-4 lg:sticky lg:top-4 lg:col-span-5">
+                      <BalanceHeroCard
+                        books={books}
+                        selectedAccount={selectedAccount}
+                        onSelectAccount={setSelectedAccount}
+                        onOpenManageBooks={() => {
+                          setDetailTitle(null)
+                          setSettingsOpen(false)
+                          setBooksOpen(true)
+                        }}
+                        onOpenShare={() => {
+                          setDetailTitle(null)
+                          setSettingsOpen(false)
+                          setBooksOpen(false)
+                          setImportExportOpen(false)
+                          setSyncOpen(false)
+                          setShareOpen(true)
+                        }}
+                        totalIncome={totalIncome}
+                        totalExpense={totalExpense}
+                        transactions={transactions}
+                        selectedPeriod={selectedPeriod}
+                      />
+                    </div>
 
-                  {/* Right Column: Period Filter + Compact Transaction History */}
-                  <div className="flex flex-col gap-4 lg:col-span-7">
-                    <PeriodFilter
-                      monthPeriods={monthPeriods}
-                      selectedPeriod={selectedPeriod}
-                      onSelectPeriod={setSelectedPeriod}
-                    />
+                    {/* Right Column: Period Filter + Compact Transaction History */}
+                    <div className="flex flex-col gap-4 lg:col-span-7">
+                      <PeriodFilter
+                        monthPeriods={monthPeriods}
+                        selectedPeriod={selectedPeriod}
+                        onSelectPeriod={setSelectedPeriod}
+                      />
 
-                    <TransactionHistory
-                      transactions={filteredTransactions}
-                      typeFilter={typeFilter}
-                      onTypeFilterChange={setTypeFilter}
-                      enablePagination={selectedPeriod === "semua"}
-                      onAddTransaction={openAddDrawer}
-                      onSelectTitle={setDetailTitle}
-                      onEdit={openEditDrawer}
-                      onDelete={handleDeleteTransaction}
-                      onDeleteMany={handleDeleteMany}
-                    />
+                      <TransactionHistory
+                        transactions={filteredTransactions}
+                        typeFilter={typeFilter}
+                        onTypeFilterChange={setTypeFilter}
+                        enablePagination={selectedPeriod === "semua"}
+                        onAddTransaction={openAddDrawer}
+                        onSelectTitle={setDetailTitle}
+                        onEdit={openEditDrawer}
+                        onDelete={handleDeleteTransaction}
+                        onDeleteMany={handleDeleteMany}
+                      />
+                    </div>
                   </div>
-                </div>
+                </PullToRefresh>
               ) : activeTab === "kategori" ? (
                 <CategoryView
                   transactions={transactions.filter(

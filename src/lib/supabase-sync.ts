@@ -427,10 +427,12 @@ export async function syncDelta({
   userId,
   localBooks,
   localTransactions,
+  skipCountCheck = false,
 }: {
   userId: string
   localBooks: AccountBook[]
   localTransactions: TiczyTransaction[]
+  skipCountCheck?: boolean
 }): Promise<SyncResult> {
   const lastSyncedAt = getLastSyncedAt(userId)
   if (!lastSyncedAt || localBooks.length === 0) {
@@ -445,7 +447,7 @@ export async function syncDelta({
   const [deltaBooks, deltaTxs, cloudStatus] = await Promise.all([
     fetchCloudBooks(userId, lastSyncedAt),
     fetchCloudTransactions(userId, lastSyncedAt),
-    inspectCloudAccountStatus(userId),
+    skipCountCheck ? Promise.resolve(null) : inspectCloudAccountStatus(userId),
   ])
 
   const bookMap = new Map<string, AccountBook>(
@@ -509,8 +511,9 @@ export async function syncDelta({
 
   // If local count is still behind cloud (e.g. clock skew or missed rows), do a full pull
   if (
-    txMap.size < cloudStatus.cloudTransactionCount ||
-    mergedBooks.length < cloudStatus.cloudBookCount
+    cloudStatus &&
+    (txMap.size < cloudStatus.cloudTransactionCount ||
+      mergedBooks.length < cloudStatus.cloudBookCount)
   ) {
     return syncMergeGuestAndCloud({
       userId,
