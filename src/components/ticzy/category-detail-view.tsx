@@ -207,7 +207,7 @@ export function CategoryDetailView({
       </div>
 
       {/* Sticky Search Bar */}
-      <div className="sticky top-16 z-30 md:top-2">
+      <div className="sticky top-2 z-30">
         <div className="relative rounded-full bg-card shadow-xs">
           <IconSearch className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input

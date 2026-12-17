@@ -989,6 +989,16 @@ export function App() {
     )
   }
 
+  const isChildPage = Boolean(
+    shareOpen ||
+      syncOpen ||
+      importExportOpen ||
+      booksOpen ||
+      settingsOpen ||
+      detailTitle ||
+      selectedCategoryDetail
+  )
+
   return (
     <TooltipProvider>
       <SidebarProvider
@@ -1051,13 +1061,19 @@ export function App() {
           onLogout={handleLogout}
         />
         <SidebarInset>
-          <SiteHeader
-            authUser={authUser}
-            onLogout={handleLogout}
-            onOpenProfile={() => handleSelectTab("profil")}
-          />
+          {!isChildPage && (
+            <SiteHeader
+              authUser={authUser}
+              onLogout={handleLogout}
+              onOpenProfile={() => handleSelectTab("profil")}
+            />
+          )}
 
-          <div className="flex flex-1 flex-col pb-20 md:pb-6">
+          <div
+            className={`flex flex-1 flex-col ${
+              isChildPage ? "pb-6" : "pb-20 md:pb-6"
+            }`}
+          >
             <div className="mx-auto w-full max-w-6xl px-4 py-4 lg:px-6">
               {shareOpen ? (
                 <ShareFinanceView
@@ -1213,14 +1229,7 @@ export function App() {
       </SidebarProvider>
 
       {/* Floating Action Button (+) on mobile main tabs only */}
-      {!detailTitle &&
-        !selectedCategoryDetail &&
-        !settingsOpen &&
-        !booksOpen &&
-        !importExportOpen &&
-        !syncOpen &&
-        !shareOpen &&
-        activeTab !== "profil" && (
+      {!isChildPage && activeTab !== "profil" && (
           <Button
             type="button"
             size="icon"
@@ -1232,7 +1241,9 @@ export function App() {
           </Button>
         )}
 
-      <MobileBottomNav activeTab={activeTab} onSelectTab={handleSelectTab} />
+      {!isChildPage && (
+        <MobileBottomNav activeTab={activeTab} onSelectTab={handleSelectTab} />
+      )}
 
       <AddTransactionDrawer
         open={drawerOpen}

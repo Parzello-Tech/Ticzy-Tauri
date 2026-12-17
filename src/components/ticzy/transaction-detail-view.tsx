@@ -407,7 +407,7 @@ export function TransactionDetailView({
       )}
 
       {/* Minimalist Bottom Summary Bar */}
-      <div className="sticky bottom-20 z-20 grid grid-cols-2 divide-x divide-border/70 rounded-2xl border border-border/80 bg-card/95 shadow-sm backdrop-blur-md md:bottom-4">
+      <div className="sticky bottom-4 z-20 grid grid-cols-2 divide-x divide-border/70 rounded-2xl border border-border/80 bg-card/95 shadow-sm backdrop-blur-md">
         <div className="flex flex-col gap-0.5 px-4 py-2.5">
           <div className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-emerald-600 uppercase dark:text-emerald-400">
             <IconArrowDown className="size-3" />
