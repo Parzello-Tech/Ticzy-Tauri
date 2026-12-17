@@ -297,16 +297,23 @@ export function TransactionHistory({
 
       {/* Grouped List */}
       {grouped.length === 0 ? (
-        <Card className="rounded-xl border border-dashed py-0">
-          <CardContent className="flex flex-col items-center justify-center gap-1 py-8 text-center">
-            <p className="text-sm font-medium text-foreground">
-              Belum ada transaksi pada periode ini
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Tekan tombol Catat untuk mulai mencatat transaksi baru.
-            </p>
-          </CardContent>
-        </Card>
+        <button
+          type="button"
+          onClick={onAddTransaction}
+          className="group flex w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-2xl border-2 border-dashed border-border/80 bg-muted/20 px-4 py-9 text-center transition-colors hover:border-primary/60 hover:bg-primary/5"
+        >
+          <div className="flex size-11 items-center justify-center rounded-full bg-primary/10 text-primary transition-transform group-hover:scale-105">
+            <IconPlus className="size-5" />
+          </div>
+          <div className="flex flex-col gap-0.5">
+            <span className="text-sm font-semibold text-foreground">
+              Belum ada transaksi
+            </span>
+            <span className="text-xs text-muted-foreground">
+              Ketuk di sini untuk tambah transaksi baru
+            </span>
+          </div>
+        </button>
       ) : (
         <div className="flex flex-col gap-3.5">
           {grouped.map((group, idx) => {
