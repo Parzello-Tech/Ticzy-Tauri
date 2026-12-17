@@ -21,7 +21,7 @@ const BOOKS_SELECT =
 const TX_SELECT =
   "id, book_id, transaction_date, description, amount, type, category, is_deleted, updated_at"
 
-interface CloudBookSlim {
+export interface CloudBookSlim {
   id: string
   name: string
   description: string | null
@@ -32,7 +32,7 @@ interface CloudBookSlim {
   updated_at: string | null
 }
 
-interface CloudTxSlim {
+export interface CloudTxSlim {
   id: string
   book_id: string | null
   transaction_date: string
@@ -190,7 +190,7 @@ export async function flushPendingDeletes(userId: string): Promise<void> {
   }
 }
 
-function mapCloudBookToAccountBook(row: CloudBookSlim): AccountBook {
+export function mapCloudBookToAccountBook(row: CloudBookSlim): AccountBook {
   return {
     id: row.id,
     label: row.name,
@@ -201,7 +201,7 @@ function mapCloudBookToAccountBook(row: CloudBookSlim): AccountBook {
   }
 }
 
-function mapCloudTxToTiczyTransaction(
+export function mapCloudTxToTiczyTransaction(
   row: CloudTxSlim,
   fallbackBookId: string,
   validBookIds: Set<string>
@@ -230,7 +230,9 @@ function mapCloudTxToTiczyTransaction(
   }
 }
 
-function sortTransactionsDesc(items: TiczyTransaction[]): TiczyTransaction[] {
+export function sortTransactionsDesc(
+  items: TiczyTransaction[]
+): TiczyTransaction[] {
   return [...items].sort((a, b) => b.dateIso.localeCompare(a.dateIso))
 }
 
