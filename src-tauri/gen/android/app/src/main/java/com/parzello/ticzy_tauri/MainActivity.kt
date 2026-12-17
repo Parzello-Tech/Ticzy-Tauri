@@ -15,6 +15,18 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
 
@@ -84,6 +96,105 @@ class MainActivity : TauriActivity() {
       } catch (e: Exception) {
         e.printStackTrace()
         false
+      }
+    }
+
+    @JavascriptInterface
+    fun signInWithGoogle(webClientId: String, hashedNonce: String) {
+      val webView = webViewRef ?: return
+      if (webClientId.isBlank()) {
+        val payload = JSONObject().apply {
+          put("code", "missing_client_id")
+          put("error", "Google Web Client ID belum dikonfigurasi.")
+        }.toString()
+        runOnUiThread {
+          webView.evaluateJavascript("window.__ticzyGoogleSignInCallback && window.__ticzyGoogleSignInCallback($payload);", null)
+        }
+        return
+      }
+
+      CoroutineScope(Dispatchers.Main).launch {
+        try {
+          val credentialManager = CredentialManager.create(this@MainActivity)
+          val googleIdOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setServerClientId(webClientId)
+            .setAutoSelectEnabled(false)
+            .apply {
+              if (hashedNonce.isNotBlank()) {
+                setNonce(hashedNonce)
+              }
+            }
+            .build()
+
+          val request = GetCredentialRequest.Builder()
+            .addCredentialOption(googleIdOption)
+            .build()
+
+          val result = credentialManager.getCredential(
+            request = request,
+            context = this@MainActivity
+          )
+
+          val credential = result.credential
+          if (credential is CustomCredential &&
+            credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+          ) {
+            val googleCred = GoogleIdTokenCredential.createFrom(credential.data)
+            val payload = JSONObject().apply {
+              put("idToken", googleCred.idToken)
+            }.toString()
+            webView.evaluateJavascript(
+              "window.__ticzyGoogleSignInCallback && window.__ticzyGoogleSignInCallback($payload);",
+              null
+            )
+          } else {
+            val payload = JSONObject().apply {
+              put("code", "unexpected_credential")
+              put("error", "Tipe kredensial Google tidak dikenali.")
+            }.toString()
+            webView.evaluateJavascript(
+              "window.__ticzyGoogleSignInCallback && window.__ticzyGoogleSignInCallback($payload);",
+              null
+            )
+          }
+        } catch (_: GetCredentialCancellationException) {
+          val payload = JSONObject().apply {
+            put("code", "cancelled")
+            put("error", "Login Google dibatalkan.")
+          }.toString()
+          webView.evaluateJavascript(
+            "window.__ticzyGoogleSignInCallback && window.__ticzyGoogleSignInCallback($payload);",
+            null
+          )
+        } catch (e: NoCredentialException) {
+          val payload = JSONObject().apply {
+            put("code", "no_credential")
+            put("error", e.message ?: "Tidak ada akun Google yang tersedia di perangkat.")
+          }.toString()
+          webView.evaluateJavascript(
+            "window.__ticzyGoogleSignInCallback && window.__ticzyGoogleSignInCallback($payload);",
+            null
+          )
+        } catch (e: GetCredentialException) {
+          val payload = JSONObject().apply {
+            put("code", "credential_error")
+            put("error", e.message ?: "Gagal mengambil akun Google dari perangkat.")
+          }.toString()
+          webView.evaluateJavascript(
+            "window.__ticzyGoogleSignInCallback && window.__ticzyGoogleSignInCallback($payload);",
+            null
+          )
+        } catch (e: Exception) {
+          val payload = JSONObject().apply {
+            put("code", "unknown")
+            put("error", e.message ?: "Gagal login Google.")
+          }.toString()
+          webView.evaluateJavascript(
+            "window.__ticzyGoogleSignInCallback && window.__ticzyGoogleSignInCallback($payload);",
+            null
+          )
+        }
       }
     }
   }

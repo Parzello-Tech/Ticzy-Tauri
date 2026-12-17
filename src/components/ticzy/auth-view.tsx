@@ -26,6 +26,65 @@ export interface AuthUser {
   providers?: string[]
 }
 
+interface AndroidGoogleSignInResult {
+  idToken?: string
+  code?: string
+  error?: string
+}
+
+declare global {
+  interface Window {
+    TiczyAndroid?: {
+      signInWithGoogle?: (webClientId: string, hashedNonce: string) => void
+    }
+    __ticzyGoogleSignInCallback?: (result: AndroidGoogleSignInResult) => void
+  }
+}
+
+async function createGoogleNonce(): Promise<{
+  rawNonce: string
+  hashedNonce: string
+}> {
+  if (
+    typeof window === "undefined" ||
+    !window.crypto?.subtle ||
+    !window.crypto?.getRandomValues
+  ) {
+    return { rawNonce: "", hashedNonce: "" }
+  }
+  const bytes = new Uint8Array(16)
+  window.crypto.getRandomValues(bytes)
+  const rawNonce = Array.from(bytes, (b) =>
+    b.toString(16).padStart(2, "0")
+  ).join("")
+  const digest = await window.crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(rawNonce)
+  )
+  const hashedNonce = Array.from(new Uint8Array(digest), (b) =>
+    b.toString(16).padStart(2, "0")
+  ).join("")
+  return { rawNonce, hashedNonce }
+}
+
+function requestAndroidGoogleIdToken(
+  webClientId: string,
+  hashedNonce: string
+): Promise<AndroidGoogleSignInResult> {
+  return new Promise((resolve) => {
+    const signInFn = window.TiczyAndroid?.signInWithGoogle
+    if (!signInFn) {
+      resolve({ code: "unavailable", error: "Bridge Android tidak tersedia." })
+      return
+    }
+    window.__ticzyGoogleSignInCallback = (result) => {
+      delete window.__ticzyGoogleSignInCallback
+      resolve(result ?? { code: "unknown", error: "Respons kosong." })
+    }
+    signInFn(webClientId, hashedNonce)
+  })
+}
+
 function GoogleIcon({ className }: { className?: string }) {
   return (
     <svg
@@ -175,6 +234,62 @@ export function AuthView({
     setInfoMessage(null)
     setSubmitting(true)
     try {
+      const androidSignIn = window.TiczyAndroid?.signInWithGoogle
+      const googleWebClientId = (
+        import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID as string | undefined
+      )?.trim()
+
+      if (androidSignIn) {
+        if (!googleWebClientId) {
+          toast.error(
+            "VITE_GOOGLE_WEB_CLIENT_ID belum diatur untuk login akun Google perangkat."
+          )
+          setSubmitting(false)
+          return
+        }
+
+        const { rawNonce, hashedNonce } = await createGoogleNonce()
+        const nativeRes = await requestAndroidGoogleIdToken(
+          googleWebClientId,
+          hashedNonce
+        )
+
+        if (!nativeRes.idToken) {
+          if (nativeRes.code !== "cancelled") {
+            toast.error(
+              nativeRes.error ??
+                "Gagal memilih akun Google dari perangkat Android."
+            )
+          }
+          setSubmitting(false)
+          return
+        }
+
+        const { data, error } = await supabase.auth.signInWithIdToken({
+          provider: "google",
+          token: nativeRes.idToken,
+          ...(rawNonce ? { nonce: rawNonce } : {}),
+        })
+
+        if (error) {
+          toast.error(translateSupabaseAuthError(error.message))
+          setSubmitting(false)
+          return
+        }
+
+        if (!data.user) {
+          toast.error("Gagal memuat data pengguna dari Supabase.")
+          setSubmitting(false)
+          return
+        }
+
+        const authUser = mapSupabaseUserToAuthUser(data.user)
+        toast.success(`Selamat datang, ${authUser.name}!`)
+        onLoginSuccess(authUser)
+        setSubmitting(false)
+        return
+      }
+
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
