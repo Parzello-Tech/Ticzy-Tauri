@@ -142,6 +142,70 @@ export function App() {
   const [importExportOpen, setImportExportOpen] = React.useState(false)
   const [syncOpen, setSyncOpen] = React.useState(false)
   const [shareComingSoonOpen, setShareComingSoonOpen] = React.useState(false)
+  const lastBackPressRef = React.useRef(0)
+
+  const handleAndroidBackRef = React.useRef<() => boolean>(() => false)
+  handleAndroidBackRef.current = () => {
+    if (!onboardingDone || !authUser) {
+      const now = Date.now()
+      if (now - lastBackPressRef.current < 2000) return false
+      lastBackPressRef.current = now
+      toast("Tekan sekali lagi untuk keluar aplikasi")
+      return true
+    }
+
+    if (drawerOpen) {
+      setDrawerOpen(false)
+      setEditingTransaction(null)
+      return true
+    }
+    if (shareComingSoonOpen) {
+      setShareComingSoonOpen(false)
+      return true
+    }
+    if (syncOpen) {
+      setSyncOpen(false)
+      return true
+    }
+    if (importExportOpen) {
+      setImportExportOpen(false)
+      return true
+    }
+    if (booksOpen) {
+      setBooksOpen(false)
+      return true
+    }
+    if (settingsOpen) {
+      setSettingsOpen(false)
+      return true
+    }
+    if (detailTitle) {
+      setDetailTitle(null)
+      return true
+    }
+    if (selectedCategoryDetail) {
+      setSelectedCategoryDetail(null)
+      return true
+    }
+    if (activeTab !== "beranda") {
+      setActiveTab("beranda")
+      return true
+    }
+
+    const now = Date.now()
+    if (now - lastBackPressRef.current < 2000) return false
+    lastBackPressRef.current = now
+    toast("Tekan sekali lagi untuk keluar aplikasi")
+    return true
+  }
+
+  React.useEffect(() => {
+    const win = window as Window & { __ticzyHandleBack?: () => boolean }
+    win.__ticzyHandleBack = () => handleAndroidBackRef.current()
+    return () => {
+      delete win.__ticzyHandleBack
+    }
+  }, [])
 
   const monthPeriods = React.useMemo(() => {
     return getAvailableMonthPeriods(transactions, selectedAccount)
