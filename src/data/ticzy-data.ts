@@ -42,12 +42,21 @@ export interface AccountBook {
 export type PeriodId = string
 export type TransactionType = "income" | "expense"
 
-export function getLocalTodayIso(): string {
-  const now = new Date()
-  const y = now.getFullYear()
-  const m = String(now.getMonth() + 1).padStart(2, "0")
-  const d = String(now.getDate()).padStart(2, "0")
+export function formatLocalDateIso(date: Date): string {
+  const y = date.getFullYear()
+  const m = String(date.getMonth() + 1).padStart(2, "0")
+  const d = String(date.getDate()).padStart(2, "0")
   return `${y}-${m}-${d}`
+}
+
+export function getLocalTodayIso(): string {
+  return formatLocalDateIso(new Date())
+}
+
+export function getLocalYesterdayIso(): string {
+  const d = new Date()
+  d.setDate(d.getDate() - 1)
+  return formatLocalDateIso(d)
 }
 
 export const TODAY_ISO = getLocalTodayIso()
@@ -202,8 +211,8 @@ export function formatTransactionDateMeta(isoDate: string): {
 
   const dateLabel = `${dateObj.getDate()} ${monthName} ${dateObj.getFullYear()}`
   let groupLabel = `${dayName}, ${dateObj.getDate()} ${monthName.toUpperCase()}`
-  if (isoDate === TODAY_ISO) groupLabel = "HARI INI"
-  else if (isoDate === "2026-12-14") groupLabel = "KEMARIN"
+  if (isoDate === getLocalTodayIso()) groupLabel = "HARI INI"
+  else if (isoDate === getLocalYesterdayIso()) groupLabel = "KEMARIN"
 
   const periodId = `${y}-${String(m).padStart(2, "0")}`
 
