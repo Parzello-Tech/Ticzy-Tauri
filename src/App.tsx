@@ -1,10 +1,7 @@
 import * as React from "react"
 import { invoke } from "@tauri-apps/api/core"
 import { save } from "@tauri-apps/plugin-dialog"
-import {
-  IconPlus,
-  IconShare,
-} from "@tabler/icons-react"
+import { IconPlus } from "@tabler/icons-react"
 import { toast } from "sonner"
 
 import { AppSidebar } from "@/components/app-sidebar"
@@ -26,8 +23,8 @@ import { MonthlyCashflowChart } from "@/components/ticzy/monthly-cashflow-chart"
 import { OnboardingView } from "@/components/ticzy/onboarding-view"
 import { PeriodFilter } from "@/components/ticzy/period-filter"
 import { ProfileView } from "@/components/ticzy/profile-view"
-import { ResponsiveDialog } from "@/components/ticzy/responsive-dialog"
 import { SettingsView } from "@/components/ticzy/settings-view"
+import { ShareFinanceView } from "@/components/ticzy/share-finance-view"
 import { SupabaseSyncView } from "@/components/ticzy/supabase-sync-view"
 import { TransactionDetailView } from "@/components/ticzy/transaction-detail-view"
 import {
@@ -141,7 +138,7 @@ export function App() {
   const [booksOpen, setBooksOpen] = React.useState(false)
   const [importExportOpen, setImportExportOpen] = React.useState(false)
   const [syncOpen, setSyncOpen] = React.useState(false)
-  const [shareComingSoonOpen, setShareComingSoonOpen] = React.useState(false)
+  const [shareOpen, setShareOpen] = React.useState(false)
   const lastBackPressRef = React.useRef(0)
 
   const handleAndroidBackRef = React.useRef<() => boolean>(() => false)
@@ -159,8 +156,8 @@ export function App() {
       setEditingTransaction(null)
       return true
     }
-    if (shareComingSoonOpen) {
-      setShareComingSoonOpen(false)
+    if (shareOpen) {
+      setShareOpen(false)
       return true
     }
     if (syncOpen) {
@@ -563,6 +560,7 @@ export function App() {
     setBooksOpen(false)
     setImportExportOpen(false)
     setSyncOpen(false)
+    setShareOpen(false)
   }
 
   const handleCompleteOnboarding = () => {
@@ -653,6 +651,7 @@ export function App() {
             setBooksOpen(false)
             setImportExportOpen(false)
             setSyncOpen(false)
+            setShareOpen(false)
             setSettingsOpen(true)
           }}
           onOpenManageBooks={() => {
@@ -660,6 +659,7 @@ export function App() {
             setSettingsOpen(false)
             setImportExportOpen(false)
             setSyncOpen(false)
+            setShareOpen(false)
             setBooksOpen(true)
           }}
           onOpenImportExport={() => {
@@ -667,6 +667,7 @@ export function App() {
             setSettingsOpen(false)
             setBooksOpen(false)
             setSyncOpen(false)
+            setShareOpen(false)
             setImportExportOpen(true)
           }}
           onOpenSupabaseSync={() => {
@@ -674,9 +675,17 @@ export function App() {
             setSettingsOpen(false)
             setBooksOpen(false)
             setImportExportOpen(false)
+            setShareOpen(false)
             setSyncOpen(true)
           }}
-          onOpenShare={() => setShareComingSoonOpen(true)}
+          onOpenShare={() => {
+            setDetailTitle(null)
+            setSettingsOpen(false)
+            setBooksOpen(false)
+            setImportExportOpen(false)
+            setSyncOpen(false)
+            setShareOpen(true)
+          }}
           onAddTransaction={openAddDrawer}
           books={books}
           selectedAccount={selectedAccount}
@@ -693,7 +702,16 @@ export function App() {
 
           <div className="flex flex-1 flex-col pb-20 md:pb-6">
             <div className="mx-auto w-full max-w-6xl px-4 py-4 lg:px-6">
-              {syncOpen ? (
+              {shareOpen ? (
+                <ShareFinanceView
+                  books={books}
+                  selectedAccount={selectedAccount}
+                  transactions={transactions}
+                  monthPeriods={monthPeriods}
+                  selectedPeriod={selectedPeriod}
+                  onBack={() => setShareOpen(false)}
+                />
+              ) : syncOpen ? (
                 <SupabaseSyncView
                   books={books}
                   transactions={transactions}
@@ -837,6 +855,7 @@ export function App() {
         !booksOpen &&
         !importExportOpen &&
         !syncOpen &&
+        !shareOpen &&
         activeTab !== "profil" && (
           <Button
             type="button"
@@ -862,36 +881,6 @@ export function App() {
         onAdd={handleAddTransaction}
         onUpdate={handleUpdateTransaction}
       />
-
-      <ResponsiveDialog
-        open={shareComingSoonOpen}
-        onOpenChange={setShareComingSoonOpen}
-        headerCentered
-        title={
-          <span className="inline-flex items-center justify-center gap-2">
-            <span className="flex size-7 items-center justify-center rounded-full bg-primary/15 text-primary">
-              <IconShare className="size-4" />
-            </span>
-            <span>Bagikan Keuangan</span>
-          </span>
-        }
-        description="Segera Hadir (Coming Soon)"
-        footer={
-          <Button
-            type="button"
-            onClick={() => setShareComingSoonOpen(false)}
-            className="h-10 w-full rounded-full font-semibold"
-          >
-            Mengerti
-          </Button>
-        }
-      >
-        <div className="rounded-2xl border border-border/80 bg-muted/40 p-4 text-center text-sm leading-relaxed text-muted-foreground">
-          Fitur <strong className="text-foreground">Bagikan Keuangan</strong>{" "}
-          sedang dalam tahap pengembangan dan akan segera hadir untuk membantu
-          Anda membagikan ringkasan atau kolaborasi buku keuangan.
-        </div>
-      </ResponsiveDialog>
 
       <Toaster />
     </TooltipProvider>
