@@ -796,3 +796,95 @@ export async function clearBookTransactionsInCloud(
     .eq("book_id", bookId)
   return !error
 }
+
+export async function fetchDeletedTransactionsFromCloud(
+  userId: string,
+  books: AccountBook[]
+): Promise<TiczyTransaction[]> {
+  if (!isSupabaseConfigured()) return []
+  const { data, error } = await supabase
+    .from("transactions")
+    .select(TX_SELECT)
+    .eq("user_id", userId)
+    .eq("is_deleted", true)
+    .order("updated_at", { ascending: false })
+    .order("transaction_date", { ascending: false })
+    .limit(500)
+
+  if (error || !data) return []
+
+  const fallbackBookId =
+    books.find((b) => b.isDefault)?.id ?? books[0]?.id ?? DEFAULT_BOOK_ID
+  const validBookIds = new Set(books.map((b) => b.id))
+
+  return (data as CloudTxSlim[]).map((row) =>
+    mapCloudTxToTiczyTransaction(row, fallbackBookId, validBookIds)
+  )
+}
+
+export async function restoreDeletedTransactionsInCloud(
+  userId: string,
+  ids: string[]
+): Promise<boolean> {
+  if (!isSupabaseConfigured() || ids.length === 0) return false
+  const { error } = await supabase
+    .from("transactions")
+    .update({ is_deleted: false })
+    .eq("user_id", userId)
+    .in("id", ids)
+  return !error
+}
+
+export async function permanentDeleteTransactionsInCloud(
+  userId: string,
+  ids: string[]
+): Promise<boolean> {
+  if (!isSupabaseConfigured() || ids.length === 0) return false
+  const { error } = await supabase
+    .from("transactions")
+    .delete()
+    .eq("user_id", userId)
+    .in("id", ids)
+  return !error
+}
+
+export async function fetchDeletedBooksFromCloud(
+  userId: string
+): Promise<AccountBook[]> {
+  if (!isSupabaseConfigured()) return []
+  const { data, error } = await supabase
+    .from("books")
+    .select(BOOKS_SELECT)
+    .eq("user_id", userId)
+    .eq("is_deleted", true)
+    .order("updated_at", { ascending: false })
+
+  if (error || !data) return []
+  return (data as CloudBookSlim[]).map(mapCloudBookToAccountBook)
+}
+
+export async function restoreDeletedBooksInCloud(
+  userId: string,
+  ids: string[]
+): Promise<boolean> {
+  if (!isSupabaseConfigured() || ids.length === 0) return false
+  const { error } = await supabase
+    .from("books")
+    .update({ is_deleted: false })
+    .eq("user_id", userId)
+    .in("id", ids)
+  return !error
+}
+
+export async function permanentDeleteBooksInCloud(
+  userId: string,
+  ids: string[]
+): Promise<boolean> {
+  if (!isSupabaseConfigured() || ids.length === 0) return false
+  const { error } = await supabase
+    .from("books")
+    .delete()
+    .eq("user_id", userId)
+    .in("id", ids)
+  return !error
+}

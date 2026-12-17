@@ -21,14 +21,20 @@ import {
   clearBookTransactionsInCloud,
   clearLastSyncedAt,
   clearPendingDeletes,
+  fetchDeletedBooksFromCloud,
+  fetchDeletedTransactionsFromCloud,
   getLastSyncedAt,
   hasMeaningfulGuestData,
   inspectCloudAccountStatus,
+  permanentDeleteBooksInCloud,
+  permanentDeleteTransactionsInCloud,
   pushSingleBookToCloud,
   pushSingleTransactionToCloud,
   removePendingBookClear,
   removePendingBookDelete,
   removePendingTxDeletes,
+  restoreDeletedBooksInCloud,
+  restoreDeletedTransactionsInCloud,
   softDeleteBookInCloud,
   softDeleteTransactionsInCloud,
   syncDelta,
@@ -53,6 +59,7 @@ import { SettingsView } from "@/components/ticzy/settings-view"
 import { ShareFinanceView } from "@/components/ticzy/share-finance-view"
 import { SupabaseSyncView } from "@/components/ticzy/supabase-sync-view"
 import { TransactionDetailView } from "@/components/ticzy/transaction-detail-view"
+import { TrashView } from "@/components/ticzy/trash-view"
 import {
   TransactionHistory,
   type TypeFilter,
@@ -62,9 +69,14 @@ import {
   dbClearBookTransactions,
   dbDeleteBook,
   dbInsertTransaction,
+  dbLoadDeletedBooks,
+  dbLoadDeletedTransactions,
   dbMarkTransactionsSynced,
+  dbPermanentDeleteBooks,
+  dbPermanentDeleteTransactions,
   dbReplaceAllSyncedData,
   dbResetToGuestFresh,
+  dbRestoreBooks,
   dbRestoreTransactions,
   dbSoftDeleteTransactions,
   dbUpdateBook,
@@ -72,6 +84,8 @@ import {
   dbUpdateTransaction,
   dbUpsertTransactions,
   loadAppData,
+  saveDeletedBooksFallback,
+  saveDeletedFallback,
   saveFallback,
 } from "@/lib/db"
 import { Button } from "@/components/ui/button"
@@ -270,7 +284,13 @@ export function App() {
   const [booksOpen, setBooksOpen] = React.useState(false)
   const [importExportOpen, setImportExportOpen] = React.useState(false)
   const [syncOpen, setSyncOpen] = React.useState(false)
+  const [trashOpen, setTrashOpen] = React.useState(false)
   const [shareOpen, setShareOpen] = React.useState(false)
+  const [deletedTransactions, setDeletedTransactions] = React.useState<
+    TiczyTransaction[]
+  >([])
+  const [deletedBooks, setDeletedBooks] = React.useState<AccountBook[]>([])
+  const [trashLoading, setTrashLoading] = React.useState(false)
   const [mergePrompt, setMergePrompt] = React.useState<{
     userId: string
     localBookCount: number
@@ -405,6 +425,10 @@ export function App() {
       setSyncOpen(false)
       return true
     }
+    if (trashOpen) {
+      setTrashOpen(false)
+      return true
+    }
     if (importExportOpen) {
       setImportExportOpen(false)
       return true
@@ -528,6 +552,11 @@ export function App() {
 
   const handleDeleteTransaction = (targetTx: TiczyTransaction) => {
     setTransactions((prev) => prev.filter((tx) => tx.id !== targetTx.id))
+    setDeletedTransactions((prev) => {
+      const next = [targetTx, ...prev.filter((t) => t.id !== targetTx.id)]
+      saveDeletedFallback(next)
+      return next
+    })
     void dbSoftDeleteTransactions([targetTx.id]).catch((err) =>
       console.error("SQLite delete error:", err)
     )
@@ -543,6 +572,11 @@ export function App() {
         label: "Urungkan",
         onClick: () => {
           setTransactions((prev) => [targetTx, ...prev])
+          setDeletedTransactions((prev) => {
+            const next = prev.filter((t) => t.id !== targetTx.id)
+            saveDeletedFallback(next)
+            return next
+          })
           void dbRestoreTransactions([targetTx.id]).catch((err) =>
             console.error("SQLite restore error:", err)
           )
@@ -562,6 +596,11 @@ export function App() {
     const idSet = new Set(ids)
     const removed = transactions.filter((tx) => idSet.has(tx.id))
     setTransactions((prev) => prev.filter((tx) => !idSet.has(tx.id)))
+    setDeletedTransactions((prev) => {
+      const next = [...removed, ...prev.filter((t) => !idSet.has(t.id))]
+      saveDeletedFallback(next)
+      return next
+    })
     void dbSoftDeleteTransactions(ids).catch((err) =>
       console.error("SQLite bulk delete error:", err)
     )
@@ -577,6 +616,11 @@ export function App() {
         label: "Urungkan",
         onClick: () => {
           setTransactions((prev) => [...removed, ...prev])
+          setDeletedTransactions((prev) => {
+            const next = prev.filter((t) => !idSet.has(t.id))
+            saveDeletedFallback(next)
+            return next
+          })
           void dbRestoreTransactions(ids).catch((err) =>
             console.error("SQLite bulk restore error:", err)
           )
@@ -827,6 +871,13 @@ export function App() {
     }
     const remaining = books.filter((b) => b.id !== id)
     setBooks(remaining)
+    if (target) {
+      setDeletedBooks((prev) => {
+        const next = [target, ...prev.filter((b) => b.id !== target.id)]
+        saveDeletedBooksFallback(next)
+        return next
+      })
+    }
     if (selectedAccount === id) {
       setSelectedAccount(remaining[0].id)
     }
@@ -875,7 +926,153 @@ export function App() {
     setBooksOpen(false)
     setImportExportOpen(false)
     setSyncOpen(false)
+    setTrashOpen(false)
     setShareOpen(false)
+  }
+
+  const openTrashPage = async () => {
+    setDetailTitle(null)
+    setSelectedCategoryDetail(null)
+    setSettingsOpen(false)
+    setBooksOpen(false)
+    setImportExportOpen(false)
+    setSyncOpen(false)
+    setShareOpen(false)
+    setTrashOpen(true)
+    setTrashLoading(true)
+
+    try {
+      const [localDeletedTx, localDeletedBooks] = await Promise.all([
+        dbLoadDeletedTransactions(),
+        dbLoadDeletedBooks(),
+      ])
+      const mergedTxMap = new Map<string, TiczyTransaction>()
+      for (const tx of localDeletedTx) mergedTxMap.set(tx.id, tx)
+
+      const mergedBookMap = new Map<string, AccountBook>()
+      for (const b of localDeletedBooks) mergedBookMap.set(b.id, b)
+
+      if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+        const [cloudDeletedTx, cloudDeletedBooks] = await Promise.all([
+          fetchDeletedTransactionsFromCloud(authUser.id, books),
+          fetchDeletedBooksFromCloud(authUser.id),
+        ])
+        for (const tx of cloudDeletedTx) {
+          if (!mergedTxMap.has(tx.id)) mergedTxMap.set(tx.id, tx)
+        }
+        for (const b of cloudDeletedBooks) {
+          if (!mergedBookMap.has(b.id)) mergedBookMap.set(b.id, b)
+        }
+      }
+
+      const listTx = Array.from(mergedTxMap.values()).sort((a, b) =>
+        b.dateIso.localeCompare(a.dateIso)
+      )
+      const listBooks = Array.from(mergedBookMap.values())
+      setDeletedTransactions(listTx)
+      setDeletedBooks(listBooks)
+      saveDeletedFallback(listTx)
+      saveDeletedBooksFallback(listBooks)
+    } catch (err) {
+      console.error("Gagal memuat sampah:", err)
+    } finally {
+      setTrashLoading(false)
+    }
+  }
+
+  const handleRestoreFromTrash = (ids: string[]) => {
+    const idSet = new Set(ids)
+    const toRestore = deletedTransactions.filter((tx) => idSet.has(tx.id))
+    if (toRestore.length === 0) return
+
+    setDeletedTransactions((prev) => {
+      const next = prev.filter((tx) => !idSet.has(tx.id))
+      saveDeletedFallback(next)
+      return next
+    })
+    setTransactions((prev) =>
+      [...toRestore, ...prev.filter((tx) => !idSet.has(tx.id))].sort((a, b) =>
+        b.dateIso.localeCompare(a.dateIso)
+      )
+    )
+    void dbRestoreTransactions(ids).catch((err) =>
+      console.error("SQLite restore trash error:", err)
+    )
+
+    if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+      const uid = authUser.id
+      removePendingTxDeletes(uid, ids)
+      void restoreDeletedTransactionsInCloud(uid, ids)
+    }
+
+    toast.success(`${toRestore.length} transaksi dipulihkan.`)
+  }
+
+  const handlePermanentDeleteFromTrash = (ids: string[]) => {
+    const idSet = new Set(ids)
+    setDeletedTransactions((prev) => {
+      const next = prev.filter((tx) => !idSet.has(tx.id))
+      saveDeletedFallback(next)
+      return next
+    })
+    void dbPermanentDeleteTransactions(ids).catch((err) =>
+      console.error("SQLite permanent delete error:", err)
+    )
+
+    if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+      const uid = authUser.id
+      removePendingTxDeletes(uid, ids)
+      void permanentDeleteTransactionsInCloud(uid, ids)
+    }
+
+    toast.success(`${ids.length} transaksi dihapus permanen.`)
+  }
+
+  const handleRestoreBooksFromTrash = (ids: string[]) => {
+    const idSet = new Set(ids)
+    const toRestore = deletedBooks.filter((b) => idSet.has(b.id))
+    if (toRestore.length === 0) return
+
+    setDeletedBooks((prev) => {
+      const next = prev.filter((b) => !idSet.has(b.id))
+      saveDeletedBooksFallback(next)
+      return next
+    })
+    setBooks((prev) => [
+      ...prev,
+      ...toRestore.filter((b) => !prev.some((existing) => existing.id === b.id)),
+    ])
+    void dbRestoreBooks(ids).catch((err) =>
+      console.error("SQLite restore books error:", err)
+    )
+
+    if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+      const uid = authUser.id
+      for (const id of ids) removePendingBookDelete(uid, id)
+      void restoreDeletedBooksInCloud(uid, ids)
+    }
+
+    toast.success(`${toRestore.length} buku dipulihkan.`)
+  }
+
+  const handlePermanentDeleteBooksFromTrash = (ids: string[]) => {
+    const idSet = new Set(ids)
+    setDeletedBooks((prev) => {
+      const next = prev.filter((b) => !idSet.has(b.id))
+      saveDeletedBooksFallback(next)
+      return next
+    })
+    void dbPermanentDeleteBooks(ids).catch((err) =>
+      console.error("SQLite permanent delete books error:", err)
+    )
+
+    if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
+      const uid = authUser.id
+      for (const id of ids) removePendingBookDelete(uid, id)
+      void permanentDeleteBooksInCloud(uid, ids)
+    }
+
+    toast.success(`${ids.length} buku dihapus permanen.`)
   }
 
   const handleCompleteOnboarding = () => {
@@ -946,6 +1143,7 @@ export function App() {
     setBooksOpen(false)
     setImportExportOpen(false)
     setSyncOpen(false)
+    setTrashOpen(false)
     checkedSyncForUserRef.current = null
     setMergePrompt(null)
     toast.info("Berhasil keluar dari sesi.")
@@ -1035,6 +1233,7 @@ export function App() {
   const isChildPage = Boolean(
     shareOpen ||
       syncOpen ||
+      trashOpen ||
       importExportOpen ||
       booksOpen ||
       settingsOpen ||
@@ -1085,8 +1284,12 @@ export function App() {
             setSettingsOpen(false)
             setBooksOpen(false)
             setImportExportOpen(false)
+            setTrashOpen(false)
             setShareOpen(false)
             setSyncOpen(true)
+          }}
+          onOpenTrash={() => {
+            void openTrashPage()
           }}
           onOpenShare={() => {
             setDetailTitle(null)
@@ -1126,6 +1329,18 @@ export function App() {
                   monthPeriods={monthPeriods}
                   selectedPeriod={selectedPeriod}
                   onBack={() => setShareOpen(false)}
+                />
+              ) : trashOpen ? (
+                <TrashView
+                  items={deletedTransactions}
+                  deletedBooks={deletedBooks}
+                  books={books}
+                  loading={trashLoading}
+                  onRestore={handleRestoreFromTrash}
+                  onPermanentDelete={handlePermanentDeleteFromTrash}
+                  onRestoreBooks={handleRestoreBooksFromTrash}
+                  onPermanentDeleteBooks={handlePermanentDeleteBooksFromTrash}
+                  onBack={() => setTrashOpen(false)}
                 />
               ) : syncOpen ? (
                 <SupabaseSyncView

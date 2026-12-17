@@ -11,6 +11,7 @@ import {
   IconSettings,
   IconShare,
   IconSun,
+  IconTrash,
   IconUser,
 } from "@tabler/icons-react"
 import { useTheme } from "next-themes"
@@ -47,6 +48,7 @@ interface AppSidebarProps extends React.ComponentProps<typeof Sidebar> {
   onOpenManageBooks?: () => void
   onOpenImportExport?: () => void
   onOpenSupabaseSync?: () => void
+  onOpenTrash?: () => void
   onOpenShare?: () => void
   onAddTransaction?: () => void
   books?: AccountBook[]
@@ -63,6 +65,7 @@ export function AppSidebar({
   onOpenManageBooks,
   onOpenImportExport,
   onOpenSupabaseSync,
+  onOpenTrash,
   onOpenShare,
   books = ACCOUNTS,
   selectedAccount = DEFAULT_BOOK_ID,
@@ -132,6 +135,15 @@ export function AppSidebar({
       icon: <IconCloud className="size-4" />,
       onClick: () => {
         onOpenSupabaseSync?.()
+        setOpenMobile(false)
+      },
+    },
+    {
+      id: "trash",
+      label: "Sampah",
+      icon: <IconTrash className="size-4" />,
+      onClick: () => {
+        onOpenTrash?.()
         setOpenMobile(false)
       },
     },

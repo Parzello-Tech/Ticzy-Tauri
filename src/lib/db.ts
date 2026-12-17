@@ -32,6 +32,8 @@ export const DEFAULT_USER_ID = "00000000-0000-4000-8000-000000000010"
 
 const DB_URL = "sqlite:ticzy.db"
 const FALLBACK_STORAGE_KEY = "ticzy_sqlite_fallback_v1"
+const DELETED_FALLBACK_STORAGE_KEY = "ticzy_deleted_fallback_v1"
+const DELETED_BOOKS_FALLBACK_STORAGE_KEY = "ticzy_deleted_books_fallback_v1"
 
 function isTauriRuntime(): boolean {
   return (
@@ -437,6 +439,82 @@ export async function dbDeleteBook(id: AccountId): Promise<void> {
   )
 }
 
+export async function dbLoadDeletedBooks(): Promise<AccountBook[]> {
+  if (!isTauriRuntime()) {
+    try {
+      const raw = localStorage.getItem(DELETED_BOOKS_FALLBACK_STORAGE_KEY)
+      if (!raw) return []
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? (parsed as AccountBook[]) : []
+    } catch {
+      return []
+    }
+  }
+  const db = await getDb()
+  const rows = await db.select<DbBookRow[]>(
+    `SELECT id, name, description, color, icon, is_default
+     FROM books
+     WHERE is_deleted = 1
+     ORDER BY updated_at DESC, created_at DESC;`
+  )
+  return rows.map((b) => ({
+    id: b.id,
+    label: b.name,
+    description: b.description ?? undefined,
+    color: intToColorHex(b.color),
+    icon: (b.icon as BookIconKey) || "wallet",
+    isDefault: b.is_default === 1 || b.id === DEFAULT_BOOK_ID,
+  }))
+}
+
+export function saveDeletedBooksFallback(books: AccountBook[]): void {
+  try {
+    localStorage.setItem(
+      DELETED_BOOKS_FALLBACK_STORAGE_KEY,
+      JSON.stringify(books)
+    )
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function dbRestoreBooks(ids: string[]): Promise<void> {
+  if (!isTauriRuntime() || ids.length === 0) return
+  const db = await getDb()
+  const placeholders = ids.map((_, idx) => `$${idx + 1}`).join(", ")
+  await db.execute(
+    `UPDATE books SET is_deleted = 0, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id IN (${placeholders});`,
+    ids
+  )
+}
+
+export async function dbPermanentDeleteBooks(ids: string[]): Promise<void> {
+  if (ids.length === 0) return
+  if (!isTauriRuntime()) {
+    try {
+      const raw = localStorage.getItem(DELETED_BOOKS_FALLBACK_STORAGE_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as AccountBook[]
+        const idSet = new Set(ids)
+        saveDeletedBooksFallback(parsed.filter((b) => !idSet.has(b.id)))
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return
+  }
+  const db = await getDb()
+  const placeholders = ids.map((_, idx) => `$${idx + 1}`).join(", ")
+  await db.execute(
+    `DELETE FROM transactions WHERE book_id IN (${placeholders});`,
+    ids
+  )
+  await db.execute(
+    `DELETE FROM books WHERE id IN (${placeholders});`,
+    ids
+  )
+}
+
 export async function dbClearBookTransactions(
   bookId: AccountId
 ): Promise<void> {
@@ -517,6 +595,60 @@ export async function dbRestoreTransactions(ids: string[]): Promise<void> {
   )
 }
 
+export async function dbLoadDeletedTransactions(): Promise<TiczyTransaction[]> {
+  if (!isTauriRuntime()) {
+    try {
+      const raw = localStorage.getItem(DELETED_FALLBACK_STORAGE_KEY)
+      if (!raw) return []
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? (parsed as TiczyTransaction[]) : []
+    } catch {
+      return []
+    }
+  }
+  const db = await getDb()
+  const rows = await db.select<DbTransactionRow[]>(
+    `SELECT id, transaction_date, description, amount, type, book_id, category, synced
+     FROM transactions
+     WHERE is_deleted = 1
+     ORDER BY updated_at DESC, transaction_date DESC;`
+  )
+  return rows.map(mapDbRowToTransaction)
+}
+
+export function saveDeletedFallback(items: TiczyTransaction[]): void {
+  try {
+    localStorage.setItem(DELETED_FALLBACK_STORAGE_KEY, JSON.stringify(items))
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export async function dbPermanentDeleteTransactions(
+  ids: string[]
+): Promise<void> {
+  if (ids.length === 0) return
+  if (!isTauriRuntime()) {
+    try {
+      const raw = localStorage.getItem(DELETED_FALLBACK_STORAGE_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as TiczyTransaction[]
+        const idSet = new Set(ids)
+        saveDeletedFallback(parsed.filter((t) => !idSet.has(t.id)))
+      }
+    } catch {
+      // ignore storage errors
+    }
+    return
+  }
+  const db = await getDb()
+  const placeholders = ids.map((_, idx) => `$${idx + 1}`).join(", ")
+  await db.execute(
+    `DELETE FROM transactions WHERE id IN (${placeholders});`,
+    ids
+  )
+}
+
 export async function dbUpdateCategoryForTitle(
   accountId: AccountId,
   title: string,
@@ -553,6 +685,8 @@ export async function dbMarkTransactionsSynced(ids: string[]): Promise<void> {
 export async function dbResetToGuestFresh(): Promise<void> {
   try {
     localStorage.removeItem(FALLBACK_STORAGE_KEY)
+    localStorage.removeItem(DELETED_FALLBACK_STORAGE_KEY)
+    localStorage.removeItem(DELETED_BOOKS_FALLBACK_STORAGE_KEY)
   } catch {
     // ignore storage errors
   }
