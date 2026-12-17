@@ -50,10 +50,10 @@ export function SiteHeader({
     : "?"
 
   return (
-    <header className="sticky top-0 z-40 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 backdrop-blur-md transition-[width,height] ease-linear md:static md:h-(--header-height) group-has-data-[collapsible=icon]/sidebar-wrapper:md:h-(--header-height)">
-      <div className="flex w-full items-center justify-between px-4 lg:px-6">
+    <header className="sticky top-3 z-40 mx-auto mt-3 w-full max-w-6xl shrink-0 px-4 lg:px-6">
+      <div className="flex h-14 w-full items-center justify-between rounded-full border border-border/80 bg-white/95 px-2.5 shadow-md backdrop-blur-md transition-all sm:px-3 dark:bg-card/95">
         <div className="flex items-center gap-1 lg:gap-2">
-          <SidebarTrigger className="-ml-1 size-10 rounded-full border border-border/80 md:size-9" />
+          <SidebarTrigger className="size-10 rounded-full border border-border/80 md:size-9" />
           <Separator
             orientation="vertical"
             className="mx-2 hidden h-4 sm:block data-vertical:self-auto"
