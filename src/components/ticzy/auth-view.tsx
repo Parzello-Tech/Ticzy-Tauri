@@ -1,4 +1,7 @@
 import * as React from "react"
+import { invoke } from "@tauri-apps/api/core"
+import { listen } from "@tauri-apps/api/event"
+import { openUrl } from "@tauri-apps/plugin-opener"
 import {
   IconEye,
   IconEyeOff,
@@ -30,6 +33,18 @@ interface AndroidGoogleSignInResult {
   idToken?: string
   code?: string
   error?: string
+}
+
+interface DesktopOAuthCallbackPayload {
+  query: string
+  hash: string
+}
+
+function isTauriRuntime(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    Boolean((window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__)
+  )
 }
 
 declare global {
@@ -284,6 +299,124 @@ export function AuthView({
         }
 
         const authUser = mapSupabaseUserToAuthUser(data.user)
+        toast.success(`Selamat datang, ${authUser.name}!`)
+        onLoginSuccess(authUser)
+        setSubmitting(false)
+        return
+      }
+
+      if (isTauriRuntime()) {
+        const redirectUrl = await invoke<string>("start_oauth_loopback")
+        let resolveCallback: ((p: DesktopOAuthCallbackPayload) => void) | null =
+          null
+        let rejectCallback: ((err: Error) => void) | null = null
+
+        const callbackPromise = new Promise<DesktopOAuthCallbackPayload>(
+          (resolve, reject) => {
+            resolveCallback = resolve
+            rejectCallback = reject
+          }
+        )
+
+        const unlisten = await listen<DesktopOAuthCallbackPayload>(
+          "ticzy-oauth-callback",
+          (event) => {
+            resolveCallback?.(event.payload)
+          }
+        )
+
+        const timeout = window.setTimeout(() => {
+          rejectCallback?.(
+            new Error("Waktu login Google habis. Silakan coba lagi.")
+          )
+        }, 180_000)
+
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: {
+            redirectTo: redirectUrl,
+            skipBrowserRedirect: true,
+            queryParams: {
+              prompt: "select_account",
+            },
+          },
+        })
+
+        if (error || !data?.url) {
+          window.clearTimeout(timeout)
+          unlisten()
+          toast.error(
+            translateSupabaseAuthError(
+              error?.message ?? "Gagal membuat tautan login Google."
+            )
+          )
+          setSubmitting(false)
+          return
+        }
+
+        await openUrl(data.url)
+        toast.info("Silakan pilih akun Google Anda di browser (Chrome/Edge).")
+
+        let payload: DesktopOAuthCallbackPayload
+        try {
+          payload = await callbackPromise
+        } finally {
+          window.clearTimeout(timeout)
+          unlisten()
+        }
+        const queryParams = new URLSearchParams(payload.query)
+        const hashParams = new URLSearchParams(payload.hash.replace(/^#/, ""))
+
+        const errDesc =
+          queryParams.get("error_description") ??
+          queryParams.get("error") ??
+          hashParams.get("error_description") ??
+          hashParams.get("error")
+        if (errDesc) {
+          toast.error(translateSupabaseAuthError(errDesc))
+          setSubmitting(false)
+          return
+        }
+
+        const code = queryParams.get("code")
+        const accessToken = hashParams.get("access_token")
+        const refreshToken = hashParams.get("refresh_token")
+
+        let sessionUser = null
+        if (code) {
+          const { data: exData, error: exErr } =
+            await supabase.auth.exchangeCodeForSession(code)
+          if (exErr) {
+            toast.error(translateSupabaseAuthError(exErr.message))
+            setSubmitting(false)
+            return
+          }
+          sessionUser = exData.user
+        } else if (accessToken && refreshToken) {
+          const { data: sessData, error: sessErr } =
+            await supabase.auth.setSession({
+              access_token: accessToken,
+              refresh_token: refreshToken,
+            })
+          if (sessErr) {
+            toast.error(translateSupabaseAuthError(sessErr.message))
+            setSubmitting(false)
+            return
+          }
+          sessionUser = sessData.user
+        } else {
+          toast.error("Token login Google tidak ditemukan pada callback.")
+          setSubmitting(false)
+          return
+        }
+
+        if (!sessionUser) {
+          toast.error("Gagal memuat data pengguna dari Supabase.")
+          setSubmitting(false)
+          return
+        }
+
+        const authUser = mapSupabaseUserToAuthUser(sessionUser)
         toast.success(`Selamat datang, ${authUser.name}!`)
         onLoginSuccess(authUser)
         setSubmitting(false)
