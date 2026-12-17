@@ -442,10 +442,7 @@ export async function dbClearBookTransactions(
 ): Promise<void> {
   if (!isTauriRuntime()) return
   const db = await getDb()
-  await db.execute(
-    `UPDATE transactions SET is_deleted = 1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE book_id = $1 AND COALESCE(is_deleted, 0) = 0;`,
-    [bookId]
-  )
+  await db.execute(`DELETE FROM transactions WHERE book_id = $1;`, [bookId])
 }
 
 export async function dbInsertTransaction(

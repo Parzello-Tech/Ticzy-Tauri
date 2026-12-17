@@ -89,19 +89,23 @@ export function clearLastSyncedAt(userId: string): void {
 interface PendingDeletes {
   txIds: string[]
   bookIds: string[]
+  clearBookIds: string[]
 }
 
 export function getPendingDeletes(userId: string): PendingDeletes {
   try {
     const raw = localStorage.getItem(`${PENDING_DELETE_STORAGE_PREFIX}${userId}`)
-    if (!raw) return { txIds: [], bookIds: [] }
+    if (!raw) return { txIds: [], bookIds: [], clearBookIds: [] }
     const parsed = JSON.parse(raw) as Partial<PendingDeletes>
     return {
       txIds: Array.isArray(parsed.txIds) ? parsed.txIds : [],
       bookIds: Array.isArray(parsed.bookIds) ? parsed.bookIds : [],
+      clearBookIds: Array.isArray(parsed.clearBookIds)
+        ? parsed.clearBookIds
+        : [],
     }
   } catch {
-    return { txIds: [], bookIds: [] }
+    return { txIds: [], bookIds: [], clearBookIds: [] }
   }
 }
 
@@ -147,6 +151,20 @@ export function removePendingBookDelete(userId: string, bookId: string): void {
   })
 }
 
+export function addPendingBookClear(userId: string, bookId: string): void {
+  const current = getPendingDeletes(userId)
+  const merged = Array.from(new Set([...current.clearBookIds, bookId]))
+  savePendingDeletes(userId, { ...current, clearBookIds: merged })
+}
+
+export function removePendingBookClear(userId: string, bookId: string): void {
+  const current = getPendingDeletes(userId)
+  savePendingDeletes(userId, {
+    ...current,
+    clearBookIds: current.clearBookIds.filter((id) => id !== bookId),
+  })
+}
+
 export function clearPendingDeletes(userId: string): void {
   try {
     localStorage.removeItem(`${PENDING_DELETE_STORAGE_PREFIX}${userId}`)
@@ -165,6 +183,10 @@ export async function flushPendingDeletes(userId: string): Promise<void> {
   for (const bookId of pending.bookIds) {
     const ok = await softDeleteBookInCloud(userId, bookId)
     if (ok) removePendingBookDelete(userId, bookId)
+  }
+  for (const bookId of pending.clearBookIds) {
+    const ok = await clearBookTransactionsInCloud(userId, bookId)
+    if (ok) removePendingBookClear(userId, bookId)
   }
 }
 
@@ -769,7 +791,7 @@ export async function clearBookTransactionsInCloud(
   if (!isSupabaseConfigured()) return false
   const { error } = await supabase
     .from("transactions")
-    .update({ is_deleted: true })
+    .delete()
     .eq("user_id", userId)
     .eq("book_id", bookId)
   return !error

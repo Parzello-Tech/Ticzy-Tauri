@@ -15,6 +15,7 @@ import {
   supabase,
 } from "@/lib/supabase"
 import {
+  addPendingBookClear,
   addPendingBookDelete,
   addPendingTxDeletes,
   clearBookTransactionsInCloud,
@@ -25,6 +26,7 @@ import {
   inspectCloudAccountStatus,
   pushSingleBookToCloud,
   pushSingleTransactionToCloud,
+  removePendingBookClear,
   removePendingBookDelete,
   removePendingTxDeletes,
   softDeleteBookInCloud,
@@ -855,9 +857,9 @@ export function App() {
     )
     if (authUser && !authUser.isGuest && isSupabaseConfigured()) {
       const uid = authUser.id
-      addPendingTxDeletes(uid, clearedIds)
+      addPendingBookClear(uid, id)
       void clearBookTransactionsInCloud(uid, id).then((ok) => {
-        if (ok) removePendingTxDeletes(uid, clearedIds)
+        if (ok) removePendingBookClear(uid, id)
       })
     }
     toast.success(
