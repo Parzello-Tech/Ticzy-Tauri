@@ -41,6 +41,50 @@ fn focus_main_window(app: &tauri::AppHandle) {
     }
 }
 
+fn read_http_request(stream: &mut std::net::TcpStream) -> Option<String> {
+    let mut data = Vec::with_capacity(4096);
+    let mut chunk = [0u8; 4096];
+    let mut header_end = None;
+    let mut content_length: usize = 0;
+
+    loop {
+        match stream.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => {
+                data.extend_from_slice(&chunk[..n]);
+                if header_end.is_none() {
+                    if let Some(pos) = data.windows(4).position(|w| w == b"\r\n\r\n") {
+                        header_end = Some(pos + 4);
+                        let headers_str = String::from_utf8_lossy(&data[..pos]);
+                        for line in headers_str.lines() {
+                            if let Some((k, v)) = line.split_once(':') {
+                                if k.trim().eq_ignore_ascii_case("content-length") {
+                                    content_length = v.trim().parse::<usize>().unwrap_or(0);
+                                }
+                            }
+                        }
+                    }
+                }
+                if let Some(end) = header_end {
+                    if data.len() >= end + content_length {
+                        break;
+                    }
+                }
+                if data.len() > 65536 {
+                    break;
+                }
+            }
+            Err(_) => break,
+        }
+    }
+
+    if data.is_empty() {
+        None
+    } else {
+        Some(String::from_utf8_lossy(&data).into_owned())
+    }
+}
+
 #[tauri::command]
 fn start_oauth_loopback(app: tauri::AppHandle) -> Result<String, String> {
     let listener = TcpListener::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
@@ -57,14 +101,9 @@ fn start_oauth_loopback(app: tauri::AppHandle) -> Result<String, String> {
             };
             let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
 
-            let mut buf = [0u8; 8192];
-            let Ok(n) = stream.read(&mut buf) else {
+            let Some(req) = read_http_request(&mut stream) else {
                 continue;
             };
-            if n == 0 {
-                continue;
-            }
-            let req = String::from_utf8_lossy(&buf[..n]);
             let first_line = req.lines().next().unwrap_or("");
             let mut parts = first_line.split_whitespace();
             let method = parts.next().unwrap_or("");
@@ -88,20 +127,22 @@ fn start_oauth_loopback(app: tauri::AppHandle) -> Result<String, String> {
                     break;
                 }
 
-                // Implicit flow sends tokens in URL #hash; forward it via POST /auth/token
-                let html = r#"<!doctype html><html><head><meta charset="utf-8"><title>Ticzy Login</title><style>body{font-family:system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;background:#0f172a;color:#f8fafc;margin:0}div{text-align:center;padding:24px}</style></head><body><div><h2 id="msg">Memproses login...</h2><p>Anda dapat menutup tab ini setelah selesai.</p></div><script>fetch('/auth/token',{method:'POST',body:window.location.hash||''}).then(function(){document.getElementById('msg').textContent='Login berhasil! Silakan kembali ke aplikasi Ticzy.';});</script></body></html>"#;
+                // Implicit flow sends tokens in URL #hash; forward via GET query + POST body fallback
+                let html = r#"<!doctype html><html><head><meta charset="utf-8"><title>Ticzy Login</title><style>body{font-family:system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;background:#0f172a;color:#f8fafc;margin:0}div{text-align:center;padding:24px}</style></head><body><div><h2 id="msg">Memproses login...</h2><p>Anda dapat menutup tab ini setelah selesai.</p></div><script>var h=(window.location.hash||'').replace(/^#/,'');fetch('/auth/token?'+h,{method:'POST',body:h}).then(function(){document.getElementById('msg').textContent='Login berhasil! Silakan kembali ke aplikasi Ticzy.';});</script></body></html>"#;
                 send_http_response(stream, "200 OK", "text/html", html);
                 continue;
             }
 
-            if method == "POST" && target.starts_with("/auth/token") {
-                let body = req.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or("").trim().to_string();
+            if target.starts_with("/auth/token") {
+                let query_hash = target.split_once('?').map(|(_, q)| q).unwrap_or("").trim().to_string();
+                let body_hash = req.split_once("\r\n\r\n").map(|(_, b)| b).unwrap_or("").trim().to_string();
+                let hash = if !query_hash.is_empty() { query_hash } else { body_hash };
                 send_http_response(stream, "200 OK", "text/plain", "ok");
                 let _ = app.emit(
                     "ticzy-oauth-callback",
                     OAuthCallbackPayload {
                         query: String::new(),
-                        hash: body,
+                        hash,
                     },
                 );
                 focus_main_window(&app);
