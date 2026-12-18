@@ -83,40 +83,47 @@ export function CategoryView({
   return (
     <section className="mx-auto flex w-full max-w-4xl flex-col gap-4">
       {/* Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h2 className="text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
-            RINGKASAN KATEGORI
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h2 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
+            Ringkasan Kategori
           </h2>
-          <Badge
-            variant="secondary"
-            className="h-5 rounded-full px-2.5 text-[10px] font-bold"
-          >
-            {accountLabel}
-          </Badge>
+          <p className="text-xs text-muted-foreground">
+            {categorySummaries.length} kategori •{" "}
+            {transactions.length.toLocaleString("id-ID")} transaksi
+          </p>
         </div>
 
-        <Badge variant="outline" className="h-6 rounded-full px-2.5 text-[11px]">
-          {categorySummaries.length} kategori • {transactions.length} transaksi
+        <Badge
+          variant="secondary"
+          className="mt-0.5 h-6 shrink-0 rounded-full px-3 text-[11px] font-semibold tracking-wide uppercase"
+        >
+          {accountLabel}
         </Badge>
       </div>
 
-      {/* Minimalist Total Summary Card */}
+      {/* Total Summary Card */}
       <Card className="gap-0 overflow-hidden rounded-2xl border border-border/80 bg-card py-0 shadow-none">
-        <CardContent className="grid grid-cols-1 divide-y divide-border/60 p-0 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-          <div className="flex items-center justify-between gap-2 px-4 py-3 sm:flex-col sm:items-start sm:gap-0.5">
-            <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-              TOTAL PEMASUKAN
-            </span>
-            <span className="whitespace-nowrap text-base font-bold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-lg">
+        <CardContent className="grid grid-cols-2 divide-x divide-border/60 p-0">
+          <div className="flex min-w-0 flex-col gap-1 px-3.5 py-3 sm:px-4 sm:py-3.5">
+            <div className="flex items-center gap-1.5">
+              <span className="size-2 shrink-0 rounded-full bg-emerald-500 dark:bg-emerald-400" />
+              <span className="truncate text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                Pemasukan
+              </span>
+            </div>
+            <span className="truncate text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-lg">
               {formatRupiah(totalIncome)}
             </span>
           </div>
-          <div className="flex items-center justify-between gap-2 px-4 py-3 sm:flex-col sm:items-start sm:gap-0.5">
-            <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-              TOTAL PENGELUARAN
-            </span>
-            <span className="whitespace-nowrap text-base font-bold tabular-nums text-rose-600 dark:text-rose-400 sm:text-lg">
+          <div className="flex min-w-0 flex-col gap-1 px-3.5 py-3 sm:px-4 sm:py-3.5">
+            <div className="flex items-center gap-1.5">
+              <span className="size-2 shrink-0 rounded-full bg-rose-500 dark:bg-rose-400" />
+              <span className="truncate text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                Pengeluaran
+              </span>
+            </div>
+            <span className="truncate text-sm font-bold tabular-nums text-rose-600 dark:text-rose-400 sm:text-lg">
               {formatRupiah(totalExpense)}
             </span>
           </div>
@@ -258,7 +265,7 @@ export function CategoryView({
           </CardContent>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3">
           {categorySummaries.map((item) => {
             const visual = getCategoryVisual(item.category)
             const label = CATEGORY_LABELS[item.category] ?? item.category
@@ -277,36 +284,36 @@ export function CategoryView({
                 onClick={() => onSelectCategory(item.category)}
                 className="cursor-pointer gap-0 rounded-xl border border-border/70 bg-card py-0 shadow-none transition-colors hover:bg-muted/40"
               >
-                <CardContent className="flex flex-col gap-3 p-3.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2.5">
+                <CardContent className="flex flex-col gap-2.5 p-2.5 sm:gap-3 sm:p-3.5">
+                  <div className="flex items-center justify-between gap-1.5 sm:gap-2">
+                    <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
                       <div
-                        className={`flex size-9 shrink-0 items-center justify-center rounded-full ${visual.bg}`}
+                        className={`flex size-8 shrink-0 items-center justify-center rounded-full sm:size-9 ${visual.bg}`}
                       >
                         {visual.icon}
                       </div>
                       <div className="flex min-w-0 flex-col">
-                        <span className="truncate text-sm font-semibold text-foreground">
+                        <span className="truncate text-xs font-semibold text-foreground sm:text-sm">
                           {label}
                         </span>
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-[10px] text-muted-foreground sm:text-[11px]">
                           {item.count} transaksi
                         </span>
                       </div>
                     </div>
 
-                    <IconChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                    <IconChevronRight className="size-3.5 shrink-0 text-muted-foreground sm:size-4" />
                   </div>
 
                   {/* 2 Progress Bars: Pengeluaran & Pemasukan */}
                   <div className="flex flex-col gap-2">
                     {/* Pengeluaran Bar */}
                     <div className="flex flex-col gap-1">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-medium text-rose-600 dark:text-rose-400">
-                          Pengeluaran ({expensePct}%)
+                      <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px]">
+                        <span className="truncate font-medium text-rose-600 dark:text-rose-400">
+                          Keluar ({expensePct}%)
                         </span>
-                        <span className="font-semibold tabular-nums text-foreground">
+                        <span className="shrink-0 font-semibold tabular-nums text-foreground">
                           {formatRupiah(item.expenseTotal)}
                         </span>
                       </div>
@@ -325,11 +332,11 @@ export function CategoryView({
 
                     {/* Pemasukan Bar */}
                     <div className="flex flex-col gap-1">
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="font-medium text-emerald-600 dark:text-emerald-400">
-                          Pemasukan ({incomePct}%)
+                      <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px]">
+                        <span className="truncate font-medium text-emerald-600 dark:text-emerald-400">
+                          Masuk ({incomePct}%)
                         </span>
-                        <span className="font-semibold tabular-nums text-foreground">
+                        <span className="shrink-0 font-semibold tabular-nums text-foreground">
                           {formatRupiah(item.incomeTotal)}
                         </span>
                       </div>

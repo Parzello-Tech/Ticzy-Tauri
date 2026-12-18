@@ -78,6 +78,7 @@ export type CategoryKey =
   | "clothing_accessories"
   | "sports"
   | "movie_film"
+  | "event"
   | "salary"
   | "other"
 
@@ -98,6 +99,7 @@ export const CATEGORY_LABELS: Record<CategoryKey, string> = {
   clothing_accessories: "Pakaian & Aksesori",
   sports: "Olahraga",
   movie_film: "Movie/Film",
+  event: "Event",
   salary: "Gaji",
   other: "Lainnya",
 }
@@ -119,6 +121,7 @@ export const CATEGORY_BAR_COLORS: Record<CategoryKey, string> = {
   clothing_accessories: "bg-fuchsia-500",
   sports: "bg-gray-500",
   movie_film: "bg-rose-500",
+  event: "bg-purple-500",
   salary: "bg-emerald-600",
   other: "bg-slate-400",
 }

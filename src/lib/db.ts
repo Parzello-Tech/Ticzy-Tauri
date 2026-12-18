@@ -123,6 +123,7 @@ async function initSchemaAndSeed(db: Database): Promise<void> {
         'clothing_accessories',
         'sports',
         'movie_film',
+        'event',
         'salary',
         'other'
       )),
@@ -139,15 +140,20 @@ async function initSchemaAndSeed(db: Database): Promise<void> {
     "CREATE INDEX IF NOT EXISTS idx_transactions_user_deleted ON transactions(user_id, is_deleted);"
   )
 
-  // Ensure existing transactions table includes 'sports' and 'movie_film' in CHECK constraint
+  // Ensure existing transactions table includes 'sports', 'movie_film', and 'event' in CHECK constraint
   const tableDef = await db.select<{ sql: string }[]>(
     "SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'transactions';"
   )
   if (
     tableDef[0]?.sql &&
     (!tableDef[0].sql.includes("'sports'") ||
-      !tableDef[0].sql.includes("'movie_film'"))
+      !tableDef[0].sql.includes("'movie_film'") ||
+      !tableDef[0].sql.includes("'event'"))
   ) {
+    const existingCols = await db.select<{ name: string }[]>(
+      "PRAGMA table_info(transactions);"
+    )
+    const hasSyncedCol = existingCols.some((c) => c.name === "synced")
     await db.execute("PRAGMA foreign_keys = OFF;")
     await db.execute(`
       CREATE TABLE transactions_migrated (
@@ -166,14 +172,17 @@ async function initSchemaAndSeed(db: Database): Promise<void> {
           'utilities_bills', 'subscription_entertainment', 'personal_care_beauty',
           'vape_smoking', 'shopping_misc', 'educational_professional',
           'loans_transfers', 'gift_social', 'electronics_technology',
-          'clothing_accessories', 'sports', 'movie_film', 'salary', 'other'
+          'clothing_accessories', 'sports', 'movie_film', 'event', 'salary', 'other'
         )),
+        synced INTEGER NOT NULL DEFAULT 0,
         FOREIGN KEY (user_id) REFERENCES users(id),
         FOREIGN KEY (book_id) REFERENCES books(id)
       );
     `)
     await db.execute(
-      `INSERT INTO transactions_migrated SELECT id, user_id, transaction_date, description, amount, type, created_at, is_deleted, book_id, updated_at, category FROM transactions;`
+      hasSyncedCol
+        ? `INSERT INTO transactions_migrated (id, user_id, transaction_date, description, amount, type, created_at, is_deleted, book_id, updated_at, category, synced) SELECT id, user_id, transaction_date, description, amount, type, created_at, is_deleted, book_id, updated_at, category, synced FROM transactions;`
+        : `INSERT INTO transactions_migrated (id, user_id, transaction_date, description, amount, type, created_at, is_deleted, book_id, updated_at, category) SELECT id, user_id, transaction_date, description, amount, type, created_at, is_deleted, book_id, updated_at, category FROM transactions;`
     )
     await db.execute("DROP TABLE transactions;")
     await db.execute("ALTER TABLE transactions_migrated RENAME TO transactions;")

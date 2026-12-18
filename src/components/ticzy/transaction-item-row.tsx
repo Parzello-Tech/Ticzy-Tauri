@@ -3,6 +3,7 @@ import {
   IconArrowsLeftRight,
   IconBarbell,
   IconBolt,
+  IconCalendarEvent,
   IconCar,
   IconCash,
   IconCheckbox,
@@ -122,6 +123,11 @@ export function getCategoryVisual(category: CategoryKey) {
       return {
         icon: <IconMovie className="size-4" />,
         bg: "bg-rose-500/15 text-rose-700 dark:text-rose-300",
+      }
+    case "event":
+      return {
+        icon: <IconCalendarEvent className="size-4" />,
+        bg: "bg-purple-500/15 text-purple-700 dark:text-purple-300",
       }
     case "salary":
       return {
