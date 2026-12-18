@@ -1,6 +1,8 @@
 import * as React from "react"
 import {
+  IconArrowDownLeft,
   IconArrowsTransferUpDown,
+  IconArrowUpRight,
   IconBrandGoogle,
   IconCheck,
   IconChevronRight,
@@ -11,6 +13,7 @@ import {
   IconLogout,
   IconMail,
   IconPencil,
+  IconScale,
   IconSettings,
   IconUser,
   IconWallet,
@@ -103,15 +106,23 @@ export function ProfileView({
           .join("") || "U"
     : "?"
 
-  const totalBalance = React.useMemo(() => {
-    let income = 0
-    let expense = 0
-    for (const tx of transactions) {
-      if (tx.type === "income") income += tx.amount
-      else expense += tx.amount
-    }
-    return income - expense
-  }, [transactions])
+  const { totalIncome, totalExpense, netBalance, savingRate } =
+    React.useMemo(() => {
+      let income = 0
+      let expense = 0
+      for (const tx of transactions) {
+        if (tx.type === "income") income += tx.amount
+        else expense += tx.amount
+      }
+      const net = income - expense
+      const rate = income > 0 ? Math.round((net / income) * 100) : 0
+      return {
+        totalIncome: income,
+        totalExpense: expense,
+        netBalance: net,
+        savingRate: rate,
+      }
+    }, [transactions])
 
   const openEditProfile = () => {
     setNameInput(displayName)
@@ -225,14 +236,6 @@ export function ProfileView({
 
   return (
     <section className="mx-auto flex w-full max-w-2xl flex-col gap-5">
-      {/* Section Title */}
-      <div className="flex items-center gap-2">
-        <span className="h-3.5 w-1 rounded-full bg-foreground" />
-        <h2 className="text-xs font-bold tracking-[0.14em] uppercase">
-          PROFIL PENGGUNA
-        </h2>
-      </div>
-
       {/* User Identity Card */}
       <Card className="gap-0 rounded-2xl border border-border/80 bg-card py-0 shadow-none">
         <CardContent className="flex items-center justify-between gap-3 p-3.5">
@@ -274,34 +277,52 @@ export function ProfileView({
       </Card>
 
       {/* Account Overview Stats */}
-      <div className="grid grid-cols-2 gap-2.5">
-        <Card className="gap-0 rounded-2xl border border-border/80 bg-card py-0 shadow-none">
-          <CardContent className="p-3 text-center">
-            <span className="block text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-              Transaksi
-            </span>
-            <span className="mt-1 block text-lg font-bold tabular-nums text-foreground">
-              {transactions.length}
-            </span>
-          </CardContent>
-        </Card>
-        <Card className="gap-0 rounded-2xl border border-border/80 bg-card py-0 shadow-none">
-          <CardContent className="p-3 text-center">
-            <span className="block text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-              Total Saldo
-            </span>
+      <Card className="gap-0 overflow-hidden rounded-2xl border border-border/80 bg-card py-0 shadow-none">
+        <CardContent className="p-0">
+          <div className="grid grid-cols-2 divide-x divide-border/60">
+            <div className="flex min-w-0 flex-col gap-0.5 px-3.5 py-2.5 sm:px-4 sm:py-3">
+              <div className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-emerald-600 uppercase dark:text-emerald-400">
+                <IconArrowDownLeft className="size-3.5 shrink-0" />
+                <span className="truncate">Pemasukan</span>
+              </div>
+              <span className="truncate text-sm font-bold tabular-nums text-foreground sm:text-base">
+                {formatRupiah(totalIncome)}
+              </span>
+            </div>
+
+            <div className="flex min-w-0 flex-col gap-0.5 px-3.5 py-2.5 sm:px-4 sm:py-3">
+              <div className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-rose-600 uppercase dark:text-rose-400">
+                <IconArrowUpRight className="size-3.5 shrink-0" />
+                <span className="truncate">Pengeluaran</span>
+              </div>
+              <span className="truncate text-sm font-bold tabular-nums text-foreground sm:text-base">
+                {formatRupiah(totalExpense)}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-muted/25 px-3.5 py-2 sm:px-4">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+              <IconScale className="size-3.5 shrink-0 text-primary" />
+              <span>Selisih Bersih</span>
+              {totalIncome > 0 && (
+                <span className="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-primary">
+                  {savingRate}%
+                </span>
+              )}
+            </div>
             <span
-              className={`mt-1 block truncate text-sm font-bold tabular-nums sm:text-base ${
-                totalBalance < 0
-                  ? "text-rose-600 dark:text-rose-400"
-                  : "text-emerald-600 dark:text-emerald-400"
+              className={`text-sm font-bold tabular-nums ${
+                netBalance >= 0
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-rose-600 dark:text-rose-400"
               }`}
             >
-              {formatRupiah(totalBalance)}
+              {formatRupiah(netBalance, true)}
             </span>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Connected Sign-In Methods (for authenticated non-guest users) */}
       {!isGuest && (

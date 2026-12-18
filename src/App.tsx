@@ -1372,7 +1372,7 @@ export function App() {
 
           <div
             className={`flex flex-1 flex-col ${
-              isChildPage ? "pb-6" : "pb-20 md:pb-6"
+              isChildPage ? "pb-6" : "pb-36 md:pb-6"
             }`}
           >
             <div className="mx-auto w-full max-w-6xl px-4 py-4 lg:px-6">

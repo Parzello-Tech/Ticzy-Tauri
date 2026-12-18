@@ -1,8 +1,7 @@
 import * as React from "react"
 import {
-  IconArrowDown,
-  IconArrowUp,
-  IconReportAnalytics,
+  IconArrowDownLeft,
+  IconArrowUpRight,
   IconScale,
 } from "@tabler/icons-react"
 
@@ -79,25 +78,24 @@ export function FinancialRecapView({
   }, [periodTransactions])
 
   return (
-    <section className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+    <section className="mx-auto flex w-full max-w-4xl flex-col gap-3.5">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <IconReportAnalytics className="size-4 text-primary" />
-          <h2 className="text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
-            RECAP KEUANGAN
-          </h2>
+      <div className="flex items-center justify-between gap-2 rounded-2xl border border-border/80 bg-card px-3.5 py-2.5 shadow-xs sm:px-4">
+        <h2 className="truncate text-sm font-bold tracking-tight text-foreground sm:text-base">
+          Rekap Keuangan
+        </h2>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+            {periodTransactions.length.toLocaleString("id-ID")} transaksi
+          </span>
           <Badge
             variant="secondary"
-            className="h-5 rounded-full px-2.5 text-[10px] font-bold"
+            className="h-5 rounded-full px-2.5 text-[10px] font-semibold tracking-wide uppercase"
           >
             {accountLabel}
           </Badge>
         </div>
-
-        <Badge variant="outline" className="h-6 rounded-full px-2.5 text-[11px]">
-          {periodTransactions.length} transaksi
-        </Badge>
       </div>
 
       {/* Period Filter */}
@@ -107,51 +105,53 @@ export function FinancialRecapView({
         onSelectPeriod={onSelectPeriod}
       />
 
-      {/* 3 Key Metric Cards */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Card className="gap-0 rounded-xl border border-border/70 bg-card py-0 shadow-none">
-          <CardContent className="flex flex-col gap-1 p-3.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-              <IconArrowDown className="size-3.5" />
-              <span>TOTAL PEMASUKAN</span>
-            </div>
-            <span className="text-lg font-bold tabular-nums text-foreground">
-              {formatRupiah(totalIncome)}
-            </span>
-          </CardContent>
-        </Card>
-
-        <Card className="gap-0 rounded-xl border border-border/70 bg-card py-0 shadow-none">
-          <CardContent className="flex flex-col gap-1 p-3.5">
-            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400">
-              <IconArrowUp className="size-3.5" />
-              <span>TOTAL PENGELUARAN</span>
-            </div>
-            <span className="text-lg font-bold tabular-nums text-foreground">
-              {formatRupiah(totalExpense)}
-            </span>
-          </CardContent>
-        </Card>
-
-        <Card className="gap-0 rounded-xl border-0 bg-primary py-0 text-primary-foreground shadow-xs">
-          <CardContent className="flex flex-col gap-1 p-3.5">
-            <div className="flex items-center justify-between text-[11px] font-semibold text-primary-foreground/80">
-              <span className="flex items-center gap-1.5">
-                <IconScale className="size-3.5" />
-                <span>SELISIH BERSIH</span>
+      {/* Unified Compact Metrics Card */}
+      <Card className="gap-0 overflow-hidden rounded-2xl border border-border/80 bg-card py-0 shadow-none">
+        <CardContent className="p-0">
+          <div className="grid grid-cols-2 divide-x divide-border/60">
+            <div className="flex min-w-0 flex-col gap-0.5 px-3.5 py-2.5 sm:px-4 sm:py-3">
+              <div className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-emerald-600 uppercase dark:text-emerald-400">
+                <IconArrowDownLeft className="size-3.5 shrink-0" />
+                <span className="truncate">Pemasukan</span>
+              </div>
+              <span className="truncate text-sm font-bold tabular-nums text-foreground sm:text-base">
+                {formatRupiah(totalIncome)}
               </span>
+            </div>
+
+            <div className="flex min-w-0 flex-col gap-0.5 px-3.5 py-2.5 sm:px-4 sm:py-3">
+              <div className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-rose-600 uppercase dark:text-rose-400">
+                <IconArrowUpRight className="size-3.5 shrink-0" />
+                <span className="truncate">Pengeluaran</span>
+              </div>
+              <span className="truncate text-sm font-bold tabular-nums text-foreground sm:text-base">
+                {formatRupiah(totalExpense)}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-muted/25 px-3.5 py-2 sm:px-4">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+              <IconScale className="size-3.5 shrink-0 text-primary" />
+              <span>Selisih Bersih</span>
               {totalIncome > 0 && (
-                <span className="rounded-full bg-primary-foreground/15 px-2 py-0.5 text-[10px]">
+                <span className="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-primary">
                   {savingRate}%
                 </span>
               )}
             </div>
-            <span className="text-lg font-bold tabular-nums">
+            <span
+              className={`text-sm font-bold tabular-nums ${
+                netBalance >= 0
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-rose-600 dark:text-rose-400"
+              }`}
+            >
               {formatRupiah(netBalance, true)}
             </span>
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </CardContent>
+      </Card>
 
       {/* Cashflow Chart */}
       <MonthlyCashflowChart
@@ -161,16 +161,16 @@ export function FinancialRecapView({
       />
 
       {/* Top Categories & Largest Expenses */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
         <Card className="gap-0 overflow-hidden rounded-xl border border-border/70 bg-card py-0 shadow-none">
-          <CardHeader className="border-b px-4 py-2.5">
+          <CardHeader className="border-b px-3.5 py-2">
             <CardTitle className="text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
-              KATEGORI PENGELUARAN TERATAS
+              KATEGORI TERATAS
             </CardTitle>
           </CardHeader>
           <CardContent className="divide-y divide-border/50 p-0">
             {topCategories.length === 0 ? (
-              <div className="py-6 text-center text-xs text-muted-foreground">
+              <div className="py-5 text-center text-xs text-muted-foreground">
                 Belum ada pengeluaran pada periode ini.
               </div>
             ) : (
@@ -183,19 +183,19 @@ export function FinancialRecapView({
                 return (
                   <div
                     key={cat}
-                    className="flex items-center justify-between gap-2 px-3.5 py-2.5"
+                    className="flex items-center justify-between gap-2 px-3.5 py-2"
                   >
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
                       <div
-                        className={`flex size-7 items-center justify-center rounded-full ${visual.bg}`}
+                        className={`flex size-7 shrink-0 items-center justify-center rounded-full ${visual.bg}`}
                       >
                         {visual.icon}
                       </div>
-                      <span className="text-xs font-medium text-foreground">
+                      <span className="truncate text-xs font-medium text-foreground">
                         {CATEGORY_LABELS[cat] ?? cat}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-2">
                       <span className="text-[11px] text-muted-foreground tabular-nums">
                         {pct}%
                       </span>
@@ -211,14 +211,14 @@ export function FinancialRecapView({
         </Card>
 
         <Card className="gap-0 overflow-hidden rounded-xl border border-border/70 bg-card py-0 shadow-none">
-          <CardHeader className="border-b px-4 py-2.5">
+          <CardHeader className="border-b px-3.5 py-2">
             <CardTitle className="text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
               PENGELUARAN TERBESAR
             </CardTitle>
           </CardHeader>
           <CardContent className="divide-y divide-border/50 p-0">
             {topExpenses.length === 0 ? (
-              <div className="py-6 text-center text-xs text-muted-foreground">
+              <div className="py-5 text-center text-xs text-muted-foreground">
                 Belum ada pengeluaran pada periode ini.
               </div>
             ) : (
@@ -227,7 +227,7 @@ export function FinancialRecapView({
                 return (
                   <div
                     key={tx.id}
-                    className="flex items-center justify-between gap-2 px-3.5 py-2.5"
+                    className="flex items-center justify-between gap-2 px-3.5 py-2"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <div

@@ -1,5 +1,10 @@
 import * as React from "react"
-import { IconChevronRight } from "@tabler/icons-react"
+import {
+  IconArrowDownLeft,
+  IconArrowUpRight,
+  IconChevronRight,
+  IconScale,
+} from "@tabler/icons-react"
 
 import { getCategoryVisual } from "@/components/ticzy/transaction-item-row"
 import { Badge } from "@/components/ui/badge"
@@ -29,16 +34,23 @@ export function CategoryView({
   const accountLabel =
     ACCOUNTS.find((a) => a.id === selectedAccount)?.label ?? "PRIBADI"
 
-  const { totalExpense, totalIncome } = React.useMemo(() => {
-    return transactions.reduce(
-      (acc, tx) => {
-        if (tx.type === "income") acc.totalIncome += tx.amount
-        else acc.totalExpense += tx.amount
-        return acc
-      },
-      { totalExpense: 0, totalIncome: 0 }
-    )
-  }, [transactions])
+  const { totalExpense, totalIncome, netBalance, savingRate } =
+    React.useMemo(() => {
+      let income = 0
+      let expense = 0
+      for (const tx of transactions) {
+        if (tx.type === "income") income += tx.amount
+        else expense += tx.amount
+      }
+      const net = income - expense
+      const rate = income > 0 ? Math.round((net / income) * 100) : 0
+      return {
+        totalExpense: expense,
+        totalIncome: income,
+        netBalance: net,
+        savingRate: rate,
+      }
+    }, [transactions])
 
   const categorySummaries = React.useMemo(() => {
     const map = new Map<
@@ -83,48 +95,67 @@ export function CategoryView({
   return (
     <section className="mx-auto flex w-full max-w-4xl flex-col gap-4">
       {/* Header Row */}
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <h2 className="text-base font-bold tracking-tight text-foreground sm:text-lg">
-            Ringkasan Kategori
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            {categorySummaries.length} kategori •{" "}
-            {transactions.length.toLocaleString("id-ID")} transaksi
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-2 rounded-2xl border border-border/80 bg-card px-3.5 py-2.5 shadow-xs sm:px-4">
+        <h2 className="truncate text-sm font-bold tracking-tight text-foreground sm:text-base">
+          Ringkasan Kategori
+        </h2>
 
-        <Badge
-          variant="secondary"
-          className="mt-0.5 h-6 shrink-0 rounded-full px-3 text-[11px] font-semibold tracking-wide uppercase"
-        >
-          {accountLabel}
-        </Badge>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="text-[11px] font-medium text-muted-foreground tabular-nums">
+            {transactions.length.toLocaleString("id-ID")} transaksi
+          </span>
+          <Badge
+            variant="secondary"
+            className="h-5 rounded-full px-2.5 text-[10px] font-semibold tracking-wide uppercase"
+          >
+            {accountLabel}
+          </Badge>
+        </div>
       </div>
 
       {/* Total Summary Card */}
       <Card className="gap-0 overflow-hidden rounded-2xl border border-border/80 bg-card py-0 shadow-none">
-        <CardContent className="grid grid-cols-2 divide-x divide-border/60 p-0">
-          <div className="flex min-w-0 flex-col gap-1 px-3.5 py-3 sm:px-4 sm:py-3.5">
-            <div className="flex items-center gap-1.5">
-              <span className="size-2 shrink-0 rounded-full bg-emerald-500 dark:bg-emerald-400" />
-              <span className="truncate text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-                Pemasukan
+        <CardContent className="p-0">
+          <div className="grid grid-cols-2 divide-x divide-border/60">
+            <div className="flex min-w-0 flex-col gap-0.5 px-3.5 py-2.5 sm:px-4 sm:py-3">
+              <div className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-emerald-600 uppercase dark:text-emerald-400">
+                <IconArrowDownLeft className="size-3.5 shrink-0" />
+                <span className="truncate">Pemasukan</span>
+              </div>
+              <span className="truncate text-sm font-bold tabular-nums text-foreground sm:text-base">
+                {formatRupiah(totalIncome)}
               </span>
             </div>
-            <span className="truncate text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400 sm:text-lg">
-              {formatRupiah(totalIncome)}
-            </span>
+
+            <div className="flex min-w-0 flex-col gap-0.5 px-3.5 py-2.5 sm:px-4 sm:py-3">
+              <div className="flex items-center gap-1 text-[10px] font-semibold tracking-wider text-rose-600 uppercase dark:text-rose-400">
+                <IconArrowUpRight className="size-3.5 shrink-0" />
+                <span className="truncate">Pengeluaran</span>
+              </div>
+              <span className="truncate text-sm font-bold tabular-nums text-foreground sm:text-base">
+                {formatRupiah(totalExpense)}
+              </span>
+            </div>
           </div>
-          <div className="flex min-w-0 flex-col gap-1 px-3.5 py-3 sm:px-4 sm:py-3.5">
-            <div className="flex items-center gap-1.5">
-              <span className="size-2 shrink-0 rounded-full bg-rose-500 dark:bg-rose-400" />
-              <span className="truncate text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-                Pengeluaran
-              </span>
+
+          <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-muted/25 px-3.5 py-2 sm:px-4">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+              <IconScale className="size-3.5 shrink-0 text-primary" />
+              <span>Selisih Bersih</span>
+              {totalIncome > 0 && (
+                <span className="rounded-full bg-primary/12 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-primary">
+                  {savingRate}%
+                </span>
+              )}
             </div>
-            <span className="truncate text-sm font-bold tabular-nums text-rose-600 dark:text-rose-400 sm:text-lg">
-              {formatRupiah(totalExpense)}
+            <span
+              className={`text-sm font-bold tabular-nums ${
+                netBalance >= 0
+                  ? "text-emerald-600 dark:text-emerald-400"
+                  : "text-rose-600 dark:text-rose-400"
+              }`}
+            >
+              {formatRupiah(netBalance, true)}
             </span>
           </div>
         </CardContent>
