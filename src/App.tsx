@@ -1,7 +1,7 @@
 import * as React from "react"
 import { invoke } from "@tauri-apps/api/core"
 import { save } from "@tauri-apps/plugin-dialog"
-import { IconPlus } from "@tabler/icons-react"
+import { IconLoader2, IconPlus } from "@tabler/icons-react"
 import { toast } from "sonner"
 
 import { AppSidebar } from "@/components/app-sidebar"
@@ -91,6 +91,13 @@ import {
   saveFallback,
 } from "@/lib/db"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
@@ -231,6 +238,7 @@ export function App() {
           }
           checkedSyncForUserRef.current = null
           setMergePrompt(null)
+          setInitialSyncing(false)
           setBooks(ACCOUNTS)
           setTransactions(INITIAL_TRANSACTIONS)
           setSelectedAccount(DEFAULT_BOOK_ID)
@@ -301,6 +309,7 @@ export function App() {
     cloudTxCount: number
   } | null>(null)
   const [mergeBusy, setMergeBusy] = React.useState(false)
+  const [initialSyncing, setInitialSyncing] = React.useState(false)
   const checkedSyncForUserRef = React.useRef<string | null>(null)
   const lastBackPressRef = React.useRef(0)
 
@@ -359,6 +368,7 @@ export function App() {
     const hasGuestData = hasMeaningfulGuestData(books, transactions)
     const hasUnsynced = transactions.some((t) => !t.synced)
 
+    setInitialSyncing(true)
     inspectCloudAccountStatus(authUser.id)
       .then(async (status) => {
         if (!active) return
@@ -398,9 +408,13 @@ export function App() {
       .catch((err) => {
         console.warn("Gagal memeriksa sinkronisasi cloud:", err)
       })
+      .finally(() => {
+        if (active) setInitialSyncing(false)
+      })
 
     return () => {
       active = false
+      setInitialSyncing(false)
     }
   }, [dbReady, authUser, books, transactions, applySyncedData])
 
@@ -1604,6 +1618,30 @@ export function App() {
           </div>
         )}
       </ResponsiveDialog>
+
+      <Dialog
+        open={onboardingDone && Boolean(authUser) && initialSyncing && !mergePrompt}
+        onOpenChange={() => {}}
+      >
+        <DialogContent
+          showCloseButton={false}
+          className="max-w-xs rounded-3xl p-6 text-center"
+        >
+          <div className="flex flex-col items-center gap-3">
+            <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <IconLoader2 className="size-6 animate-spin" />
+            </div>
+            <DialogHeader className="items-center text-center sm:text-center">
+              <DialogTitle className="text-base font-semibold">
+                Memuat Data Akun
+              </DialogTitle>
+              <DialogDescription className="text-xs leading-relaxed">
+                Sedang mengambil buku dan riwayat transaksi Anda dari cloud...
+              </DialogDescription>
+            </DialogHeader>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Toaster position="top-center" />
     </TooltipProvider>
