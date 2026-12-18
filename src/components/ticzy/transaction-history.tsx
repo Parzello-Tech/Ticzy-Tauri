@@ -31,6 +31,7 @@ interface TransactionHistoryProps {
   onTypeFilterChange: (value: TypeFilter) => void
   enablePagination?: boolean
   onAddTransaction?: () => void
+  onSearchSubmit?: (query: string) => void
   onSelectTitle?: (title: string) => void
   onEdit: (tx: TiczyTransaction) => void
   onDelete: (tx: TiczyTransaction) => void
@@ -43,6 +44,7 @@ export function TransactionHistory({
   onTypeFilterChange,
   enablePagination = false,
   onAddTransaction,
+  onSearchSubmit,
   onSelectTitle,
   onEdit,
   onDelete,
@@ -214,7 +216,16 @@ export function TransactionHistory({
 
       {/* Sticky Search Bar & Bulk Action Bar */}
       <div className="sticky top-16 z-30 flex flex-col gap-2 md:top-2">
-        <div className="relative rounded-full bg-card shadow-xs">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            const q = searchQuery.trim()
+            if (q) {
+              onSearchSubmit?.(q)
+            }
+          }}
+          className="relative rounded-full bg-card shadow-xs"
+        >
           <IconSearch className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             type="search"
@@ -222,21 +233,32 @@ export function TransactionHistory({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari transaksi..."
             aria-label="Cari transaksi"
-            className="h-10 rounded-full border-border/80 bg-card pr-10 pl-10 text-sm shadow-none placeholder:text-muted-foreground/80 focus-visible:bg-card"
+            className="h-10 rounded-full border-border/80 bg-card pr-20 pl-10 text-sm shadow-none placeholder:text-muted-foreground/80 focus-visible:bg-card"
           />
-          {searchQuery && (
+          <div className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center gap-1">
+            {searchQuery && (
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                onClick={() => setSearchQuery("")}
+                aria-label="Hapus pencarian"
+                className="size-7 rounded-full text-muted-foreground hover:text-foreground"
+              >
+                <IconX className="size-4" />
+              </Button>
+            )}
             <Button
-              type="button"
+              type="submit"
               size="icon"
-              variant="ghost"
-              onClick={() => setSearchQuery("")}
-              aria-label="Hapus pencarian"
-              className="absolute top-1/2 right-1.5 size-7 -translate-y-1/2 rounded-full text-muted-foreground hover:text-foreground"
+              variant="default"
+              aria-label="Cari transaksi"
+              className="size-7 rounded-full"
             >
-              <IconX className="size-4" />
+              <IconSearch className="size-3.5" />
             </Button>
-          )}
-        </div>
+          </div>
+        </form>
 
         {onAddTransaction && !selectionMode && (
           <Button

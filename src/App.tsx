@@ -57,6 +57,7 @@ import { ProfileView } from "@/components/ticzy/profile-view"
 import { PullToRefresh } from "@/components/ticzy/pull-to-refresh"
 import { useAutoSync } from "@/hooks/use-auto-sync"
 import { ResponsiveDialog } from "@/components/ticzy/responsive-dialog"
+import { SearchResultsView } from "@/components/ticzy/search-results-view"
 import { SettingsView } from "@/components/ticzy/settings-view"
 import { ShareFinanceView } from "@/components/ticzy/share-finance-view"
 import { SupabaseSyncView } from "@/components/ticzy/supabase-sync-view"
@@ -291,6 +292,9 @@ export function App() {
   const [detailTitle, setDetailTitle] = React.useState<string | null>(null)
   const [selectedCategoryDetail, setSelectedCategoryDetail] =
     React.useState<CategoryKey | null>(null)
+  const [searchPageQuery, setSearchPageQuery] = React.useState<string | null>(
+    null
+  )
   const [settingsOpen, setSettingsOpen] = React.useState(false)
   const [booksOpen, setBooksOpen] = React.useState(false)
   const [importExportOpen, setImportExportOpen] = React.useState(false)
@@ -468,6 +472,10 @@ export function App() {
     }
     if (selectedCategoryDetail) {
       setSelectedCategoryDetail(null)
+      return true
+    }
+    if (searchPageQuery !== null) {
+      setSearchPageQuery(null)
       return true
     }
     if (activeTab !== "beranda") {
@@ -1220,7 +1228,8 @@ export function App() {
       booksOpen ||
       settingsOpen ||
       detailTitle ||
-      selectedCategoryDetail
+      selectedCategoryDetail ||
+      searchPageQuery !== null
   )
 
   const {
@@ -1446,6 +1455,17 @@ export function App() {
                   onEdit={openEditDrawer}
                   onDelete={handleDeleteTransaction}
                 />
+              ) : searchPageQuery !== null ? (
+                <SearchResultsView
+                  initialQuery={searchPageQuery}
+                  transactions={transactions.filter(
+                    (tx) => tx.accountId === selectedAccount
+                  )}
+                  onBack={() => setSearchPageQuery(null)}
+                  onSelectTitle={setDetailTitle}
+                  onEdit={openEditDrawer}
+                  onDelete={handleDeleteTransaction}
+                />
               ) : activeTab === "beranda" ? (
                 <PullToRefresh
                   onRefresh={triggerManualSync}
@@ -1492,6 +1512,7 @@ export function App() {
                         onTypeFilterChange={setTypeFilter}
                         enablePagination={selectedPeriod === "semua"}
                         onAddTransaction={openAddDrawer}
+                        onSearchSubmit={setSearchPageQuery}
                         onSelectTitle={setDetailTitle}
                         onEdit={openEditDrawer}
                         onDelete={handleDeleteTransaction}
