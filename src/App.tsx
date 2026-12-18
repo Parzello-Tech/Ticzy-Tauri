@@ -285,6 +285,7 @@ export function App() {
     saveFallback(books, transactions)
   }, [books, transactions, dbReady])
   const [drawerOpen, setDrawerOpen] = React.useState(false)
+  const [categoryPickerOpen, setCategoryPickerOpen] = React.useState(false)
   const [editingTransaction, setEditingTransaction] =
     React.useState<TiczyTransaction | null>(null)
   const [detailTitle, setDetailTitle] = React.useState<string | null>(null)
@@ -429,6 +430,10 @@ export function App() {
     }
 
     if (drawerOpen) {
+      if (categoryPickerOpen) {
+        setCategoryPickerOpen(false)
+        return true
+      }
       setDrawerOpen(false)
       setEditingTransaction(null)
       return true
@@ -1553,10 +1558,15 @@ export function App() {
         open={drawerOpen}
         onOpenChange={(open) => {
           setDrawerOpen(open)
-          if (!open) setEditingTransaction(null)
+          if (!open) {
+            setCategoryPickerOpen(false)
+            setEditingTransaction(null)
+          }
         }}
         defaultAccount={selectedAccount}
         editingTransaction={editingTransaction}
+        categoryPickerOpen={categoryPickerOpen}
+        onCategoryPickerOpenChange={setCategoryPickerOpen}
         onAdd={handleAddTransaction}
         onUpdate={handleUpdateTransaction}
       />

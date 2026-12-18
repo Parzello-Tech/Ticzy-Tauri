@@ -179,18 +179,21 @@ export function AppSidebar({
               />
             }
           >
-            <div className="flex items-center gap-2.5">
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <div
                 className="flex size-9 shrink-0 items-center justify-center rounded-full text-white"
                 style={{ backgroundColor: currentAccount.color ?? "#1E88E5" }}
               >
                 <BookIcon icon={currentAccount.icon} className="size-4.5" />
               </div>
-              <div className="flex flex-col">
-                <span className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+              <div className="flex min-w-0 flex-col">
+                <span className="truncate text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                   BUKU AKTIF
                 </span>
-                <span className="text-sm font-bold leading-tight text-foreground">
+                <span
+                  className="truncate text-sm font-bold leading-tight text-foreground"
+                  title={currentAccount.label}
+                >
                   {currentAccount.label}
                 </span>
               </div>

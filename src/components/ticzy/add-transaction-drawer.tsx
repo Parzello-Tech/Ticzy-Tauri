@@ -35,6 +35,8 @@ interface AddTransactionDrawerProps {
   onOpenChange: (open: boolean) => void
   defaultAccount: AccountId
   editingTransaction?: TiczyTransaction | null
+  categoryPickerOpen?: boolean
+  onCategoryPickerOpenChange?: (open: boolean) => void
   onAdd: (tx: TiczyTransaction) => void
   onUpdate?: (tx: TiczyTransaction) => void
 }
@@ -51,17 +53,32 @@ export function AddTransactionDrawer({
   onOpenChange,
   defaultAccount,
   editingTransaction,
+  categoryPickerOpen: categoryPickerOpenProp,
+  onCategoryPickerOpenChange,
   onAdd,
   onUpdate,
 }: AddTransactionDrawerProps) {
   const [title, setTitle] = React.useState("")
   const [amountInput, setAmountInput] = React.useState("")
-  const [categoryPickerOpen, setCategoryPickerOpen] = React.useState(false)
+  const [internalCategoryPickerOpen, setInternalCategoryPickerOpen] =
+    React.useState(false)
+  const categoryPickerOpen =
+    categoryPickerOpenProp ?? internalCategoryPickerOpen
+  const setCategoryPickerOpen = React.useCallback(
+    (nextOpen: boolean) => {
+      onCategoryPickerOpenChange?.(nextOpen)
+      if (categoryPickerOpenProp === undefined) {
+        setInternalCategoryPickerOpen(nextOpen)
+      }
+    },
+    [categoryPickerOpenProp, onCategoryPickerOpenChange]
+  )
   const [categorySearch, setCategorySearch] = React.useState("")
   const [dateIso, setDateIso] = React.useState(() => getLocalTodayIso())
   const [type, setType] = React.useState<TransactionType>("expense")
   const [category, setCategory] = React.useState<CategoryKey>("food_beverage")
   const dateInputRef = React.useRef<HTMLInputElement>(null)
+  const titleInputRef = React.useRef<HTMLInputElement>(null)
 
   const isEditing = Boolean(editingTransaction)
 
@@ -166,7 +183,7 @@ export function AddTransactionDrawer({
           onOpenChange(nextOpen)
         }}
       >
-      <DrawerContent className="pb-6">
+      <DrawerContent className="pb-6" initialFocus={titleInputRef}>
         <div className="mx-auto w-full max-w-md px-4">
           <DrawerHeader className="px-0 pb-4 pt-2 text-center">
             <DrawerTitle className="text-center text-xs font-bold tracking-[0.16em] text-foreground uppercase">
@@ -240,6 +257,7 @@ export function AddTransactionDrawer({
                   <IconFileText className="size-4" />
                 </div>
                 <Input
+                  ref={titleInputRef}
                   id="tx-title"
                   placeholder="Keterangan Transaksi"
                   value={title}
