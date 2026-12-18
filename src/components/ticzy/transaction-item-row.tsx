@@ -72,7 +72,7 @@ export function getCategoryVisual(category: CategoryKey) {
     case "subscription_entertainment":
       return {
         icon: <IconHeadphones className="size-4" />,
-        bg: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300",
+        bg: "bg-yellow-500/15 text-yellow-700 dark:text-yellow-300",
       }
     case "personal_care_beauty":
       return {
@@ -87,7 +87,7 @@ export function getCategoryVisual(category: CategoryKey) {
     case "shopping_misc":
       return {
         icon: <IconShoppingBag className="size-4" />,
-        bg: "bg-violet-500/15 text-violet-700 dark:text-violet-300",
+        bg: "bg-pink-500/15 text-pink-700 dark:text-pink-300",
       }
     case "educational_professional":
       return {
