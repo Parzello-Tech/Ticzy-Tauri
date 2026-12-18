@@ -4,12 +4,14 @@ import {
   IconCheck,
   IconChevronRight,
   IconFileText,
+  IconLoader2,
   IconSearch,
 } from "@tabler/icons-react"
 import { toast } from "sonner"
 
 import { ResponsiveDialog } from "@/components/ticzy/responsive-dialog"
 import { getCategoryVisual } from "@/components/ticzy/transaction-item-row"
+import { classifyTransactionDescription } from "@/lib/category-classifier"
 import { Button } from "@/components/ui/button"
 import {
   Drawer,
@@ -77,6 +79,9 @@ export function AddTransactionDrawer({
   const [dateIso, setDateIso] = React.useState(() => getLocalTodayIso())
   const [type, setType] = React.useState<TransactionType>("expense")
   const [category, setCategory] = React.useState<CategoryKey>("food_beverage")
+  const [userPickedCategory, setUserPickedCategory] = React.useState(false)
+  const [isClassifying, setIsClassifying] = React.useState(false)
+  const [isAutoCategorized, setIsAutoCategorized] = React.useState(false)
   const dateInputRef = React.useRef<HTMLInputElement>(null)
   const titleInputRef = React.useRef<HTMLInputElement>(null)
 
@@ -84,6 +89,9 @@ export function AddTransactionDrawer({
 
   React.useEffect(() => {
     if (!open) return
+    setUserPickedCategory(false)
+    setIsClassifying(false)
+    setIsAutoCategorized(false)
     if (editingTransaction) {
       setTitle(editingTransaction.title)
       setAmountInput(
@@ -108,12 +116,44 @@ export function AddTransactionDrawer({
     return ALL_CATEGORIES.filter((c) => c.id !== "salary")
   }, [type])
 
+  React.useEffect(() => {
+    if (!open || isEditing || userPickedCategory || title.trim().length < 3) {
+      setIsClassifying(false)
+      return
+    }
+
+    const controller = new AbortController()
+    const timer = window.setTimeout(async () => {
+      setIsClassifying(true)
+      const result = await classifyTransactionDescription(
+        title,
+        controller.signal
+      )
+      if (controller.signal.aborted) return
+      setIsClassifying(false)
+      if (
+        result?.category &&
+        categories.some((c) => c.id === result.category)
+      ) {
+        setCategory(result.category)
+        setIsAutoCategorized(true)
+      }
+    }, 450)
+
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
+    }
+  }, [open, isEditing, userPickedCategory, title, categories])
+
   const selectedCategoryObj =
     categories.find((c) => c.id === category) ?? categories[0]
   const selectedVisual = getCategoryVisual(selectedCategoryObj.id)
 
   const handleTypeChange = (nextType: TransactionType) => {
     setType(nextType)
+    setUserPickedCategory(false)
+    setIsAutoCategorized(false)
     setCategory(nextType === "expense" ? "food_beverage" : "salary")
   }
 
@@ -287,6 +327,15 @@ export function AddTransactionDrawer({
                 </div>
 
                 <div className="flex min-w-0 items-center gap-1.5">
+                  {isClassifying ? (
+                    <IconLoader2 className="size-3.5 shrink-0 animate-spin text-muted-foreground" />
+                  ) : (
+                    isAutoCategorized && (
+                      <span className="shrink-0 rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                        Auto
+                      </span>
+                    )
+                  )}
                   <span className="truncate text-sm font-semibold text-foreground">
                     {selectedCategoryObj.label}
                   </span>
@@ -367,6 +416,8 @@ export function AddTransactionDrawer({
                     type="button"
                     onClick={() => {
                       setCategory(cat.id)
+                      setUserPickedCategory(true)
+                      setIsAutoCategorized(false)
                       setCategoryPickerOpen(false)
                     }}
                     className={`flex items-center justify-between gap-2.5 rounded-2xl border p-2.5 text-left transition-colors ${
