@@ -69,6 +69,9 @@ android {
             optimization {
                enable = true
             }
+            ndk {
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
             proguardFiles(
                 *fileTree(".") {
                   include("**/*.pro")
