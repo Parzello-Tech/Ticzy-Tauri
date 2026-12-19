@@ -223,15 +223,21 @@ export function AddTransactionDrawer({
           onOpenChange(nextOpen)
         }}
       >
-      <DrawerContent className="pb-6" initialFocus={titleInputRef}>
-        <div className="mx-auto w-full max-w-md px-4">
-          <DrawerHeader className="px-0 pb-4 pt-2 text-center">
+      <DrawerContent
+        className="data-[swipe-axis=y]:[--drawer-content-max-height:calc(100dvh-2rem-env(safe-area-inset-top,0px))]"
+        initialFocus={titleInputRef}
+      >
+        <div className="mx-auto flex min-h-0 w-full max-w-md flex-1 flex-col">
+          <DrawerHeader className="shrink-0 px-4 pb-3 pt-3 text-center">
             <DrawerTitle className="text-center text-xs font-bold tracking-[0.16em] text-foreground uppercase">
               {isEditing ? "EDIT TRANSAKSI" : "TAMBAH TRANSAKSI"}
             </DrawerTitle>
           </DrawerHeader>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <form
+            onSubmit={handleSubmit}
+            className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-6 pt-1 touch-pan-y"
+          >
             {/* Type Selector Pills */}
             <div className="grid grid-cols-2 gap-3">
               <Button
