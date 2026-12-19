@@ -23,7 +23,13 @@ val keystoreProperties = Properties().apply {
 
 android {
     compileSdk = 37
+    ndkVersion = "28.2.13676358"
     namespace = "com.parzello.ticzy.finance"
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
+    }
     defaultConfig {
         manifestPlaceholders["usesCleartextTraffic"] = "false"
         applicationId = "com.parzello.ticzy.finance"
