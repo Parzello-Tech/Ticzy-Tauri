@@ -87,8 +87,8 @@ function requestAndroidGoogleIdToken(
   hashedNonce: string
 ): Promise<AndroidGoogleSignInResult> {
   return new Promise((resolve) => {
-    const signInFn = window.TiczyAndroid?.signInWithGoogle
-    if (!signInFn) {
+    const androidBridge = window.TiczyAndroid
+    if (typeof androidBridge?.signInWithGoogle !== "function") {
       resolve({ code: "unavailable", error: "Bridge Android tidak tersedia." })
       return
     }
@@ -96,7 +96,18 @@ function requestAndroidGoogleIdToken(
       delete window.__ticzyGoogleSignInCallback
       resolve(result ?? { code: "unknown", error: "Respons kosong." })
     }
-    signInFn(webClientId, hashedNonce)
+    try {
+      androidBridge.signInWithGoogle(webClientId, hashedNonce)
+    } catch (err) {
+      delete window.__ticzyGoogleSignInCallback
+      resolve({
+        code: "bridge_error",
+        error:
+          err instanceof Error
+            ? err.message
+            : "Gagal memanggil bridge Android.",
+      })
+    }
   })
 }
 
