@@ -35,7 +35,7 @@ android {
         applicationId = "com.parzello.ticzy.finance"
         minSdk = 24
         targetSdk = 37
-        versionCode = 15
+        versionCode = 16
         versionName = tauriProperties.getProperty("tauri.android.versionName", "2.0.0")
     }
     signingConfigs {

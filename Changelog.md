@@ -2,6 +2,11 @@
 
 Semua perubahan penting pada proyek **Ticzy Money Tracker** dicatat dalam file ini.
 
+## [2.1.0] (Build 16) - 2026-12-23
+
+### Perbaikan
+- **Login Google di Android**: Memperbaiki error `Java bridge method can't be invoked on a non-injected object` pada `requestAndroidGoogleIdToken` di `src/components/ticzy/auth-view.tsx` dengan memanggil `signInWithGoogle` langsung pada objek `window.TiczyAndroid` (tanpa melepas method reference) serta menambahkan penanganan error sinkron dan pembersihan callback.
+
 ## [2.1.0] - 2026-12-18
 
 ### Fitur Baru
